@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="definitions">
+  <bpmn:process id="p" isExecutable="true">
+    <bpmn:scriptTask id="script">
+      <bpmn:incoming>start-script</bpmn:incoming>
+      <bpmn:outgoing>script-end</bpmn:outgoing>
+    </bpmn:scriptTask>
+    <bpmn:startEvent id="start">
+      <bpmn:outgoing>start-script</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:sequenceFlow id="start-script" sourceRef="start" targetRef="script" />
+    <bpmn:endEvent id="end">
+      <bpmn:incoming>script-end</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="script-end" sourceRef="script" targetRef="end" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="diagram">
+    <bpmndi:BPMNPlane id="plane" bpmnElement="p">
+      <bpmndi:BPMNShape id="script_di" bpmnElement="script">
+        <dc:Bounds x="200" y="60" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="start_di" bpmnElement="start">
+        <dc:Bounds x="82" y="82" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="end_di" bpmnElement="end">
+        <dc:Bounds x="382" y="82" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="start-script_di" bpmnElement="start-script">
+        <di:waypoint x="118" y="100" />
+        <di:waypoint x="200" y="100" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="script-end_di" bpmnElement="script-end">
+        <di:waypoint x="300" y="100" />
+        <di:waypoint x="382" y="100" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

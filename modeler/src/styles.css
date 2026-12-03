@@ -1,0 +1,123 @@
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.toolbar {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.6rem;
+  border-bottom: 1px solid #ccc;
+}
+
+.toolbar .spacer {
+  flex: 1 1 auto;
+}
+
+.toolbar label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.status {
+  flex: 0 0 auto;
+  padding: 0 0.6rem;
+  font-size: 0.9rem;
+}
+
+.status:not(:empty) {
+  padding-top: 0.3rem;
+  padding-bottom: 0.3rem;
+}
+
+.status ul {
+  margin: 0.2rem 0 0;
+  padding-left: 1.2rem;
+}
+
+.status-ok {
+  color: #176f2c;
+}
+
+.status-error {
+  color: #a00;
+}
+
+.layout {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.canvas {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.properties {
+  flex: 0 0 300px;
+  overflow-y: auto;
+  border-left: 1px solid #ccc;
+}
+
+.errors {
+  flex: 0 0 auto;
+  max-height: 30%;
+  overflow-y: auto;
+  padding: 0 0.6rem 0.4rem;
+  border-top: 1px solid #ccc;
+}
+
+.errors h2 {
+  margin: 0.4rem 0 0.2rem;
+  font-size: 1rem;
+}
+
+.errors ol {
+  margin: 0;
+  padding-left: 1.4rem;
+}
+
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #1a5fb4;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* The elements the engine refused: a red outline, whatever the shape. */
+.engine-error .djs-visual > :nth-child(1) {
+  stroke: #d00 !important;
+  stroke-width: 3px !important;
+}
+
+.engine-error-badge {
+  display: inline-block;
+  min-width: 1.2em;
+  padding: 0 0.3em;
+  border-radius: 0.8em;
+  background: #d00;
+  color: #fff;
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+.failure {
+  padding: 1rem;
+  color: #a00;
+}

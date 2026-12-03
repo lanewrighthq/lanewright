@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lanewright: open-source BPMN engine for .NET</title>
+  <meta name="description" content="Lanewright runs BPMN process models on .NET and PostgreSQL, with an HTTP API and a browser modeler. Open source, in early development.">
+  <meta property="og:title" content="Lanewright">
+  <meta property="og:description" content="Open-source BPMN engine for .NET">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://lanewrighthq.github.io/">
+  <meta property="og:image" content="https://lanewrighthq.github.io/github-social-1280x640.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+  <style>
+    :root {
+      --teal: #0F3D3E;
+      --teal-soft: #17504F;
+      --cream: #F5EFE0;
+      --amber: #EF9F27;
+      --ink: #16302F;
+      --muted: #4E6665;
+      --line: #DDD4BF;
+    }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0;
+      background: var(--cream);
+      color: var(--ink);
+      font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+      font-size: 18px;
+      line-height: 1.6;
+    }
+    a { color: inherit; }
+    .wrap { max-width: 960px; margin: 0 auto; padding: 0 24px; }
+
+    header.hero { background: var(--teal); color: var(--cream); padding: 72px 0 80px; }
+    .brand { display: flex; align-items: center; gap: 20px; }
+    .brand svg { width: 76px; height: 76px; flex: none; }
+    .brand span { font-size: 30px; font-weight: 600; letter-spacing: -0.5px; }
+    .hero h1 { font-size: clamp(38px, 6vw, 64px); line-height: 1.08; letter-spacing: -1.5px; margin: 44px 0 20px; font-weight: 600; max-width: 14em; }
+    .hero h1 em { font-style: normal; color: var(--amber); }
+    .hero p.lead { font-size: 21px; max-width: 34em; margin: 0 0 32px; color: #DDE6DE; }
+    .status { display: inline-block; border: 1px solid rgba(245, 239, 224, 0.4); border-radius: 999px; padding: 6px 16px; font-size: 15px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
+    .btn { display: inline-block; padding: 12px 22px; border-radius: 10px; text-decoration: none; font-weight: 600; font-size: 17px; }
+    .btn.primary { background: var(--amber); color: #2B1B00; }
+    .btn.ghost { border: 1px solid rgba(245, 239, 224, 0.5); color: var(--cream); }
+    .btn:focus-visible, a:focus-visible { outline: 3px solid var(--amber); outline-offset: 3px; }
+
+    section { padding: 64px 0; border-bottom: 1px solid var(--line); }
+    h2 { font-size: 30px; letter-spacing: -0.5px; margin: 0 0 28px; font-weight: 600; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 20px; }
+    .card { background: #FBF7EC; border: 1px solid var(--line); border-radius: 14px; padding: 22px; }
+    .card h3 { margin: 0 0 8px; font-size: 19px; }
+    .card p { margin: 0; font-size: 16px; color: var(--muted); }
+
+    table { width: 100%; border-collapse: collapse; font-size: 17px; }
+    th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { width: 9em; font-weight: 600; }
+    .note { color: var(--muted); font-size: 16px; margin: 18px 0 0; }
+
+    .follow a { display: block; text-decoration: none; }
+    .follow .card:hover { border-color: var(--teal); }
+    .follow small { display: block; color: var(--muted); font-size: 15px; margin-top: 4px; overflow-wrap: anywhere; }
+
+    footer { padding: 36px 0 56px; color: var(--muted); font-size: 15px; }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="wrap">
+      <div class="brand">
+        <svg viewBox="0 0 160 160" aria-hidden="true">
+          <rect width="160" height="160" rx="36" fill="#17504F"/>
+          <g transform="translate(-2 2)">
+            <circle cx="52" cy="42" r="12" fill="none" stroke="#F5EFE0" stroke-width="4"/>
+            <line x1="52" y1="56" x2="52" y2="80" stroke="#F5EFE0" stroke-width="6" stroke-linecap="round"/>
+            <path d="M52,85 Q57,105 77,110 Q57,115 52,135 Q47,115 27,110 Q47,105 52,85 Z M80,76 Q82,84 90,86 Q82,88 80,96 Q78,88 70,86 Q78,84 80,76 Z" fill="#EF9F27"/>
+            <line x1="83" y1="110" x2="96" y2="110" stroke="#F5EFE0" stroke-width="6" stroke-linecap="round"/>
+            <circle cx="114" cy="110" r="11" fill="none" stroke="#F5EFE0" stroke-width="7"/>
+          </g>
+        </svg>
+        <span>Lanewright</span>
+      </div>
+      <h1>An open-source <em>BPMN engine</em> for .NET</h1>
+      <p class="lead">Lanewright runs BPMN process models on .NET and PostgreSQL. It comes with an HTTP API and a browser modeler that draws only what the engine can run.</p>
+      <span class="status">Early development. No release yet.</span>
+      <div class="actions">
+        <a class="btn primary" href="https://www.youtube.com/@lanewrighthq">Watch it being built</a>
+        <a class="btn ghost" href="https://github.com/lanewrighthq">GitHub</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section>
+      <div class="wrap">
+        <h2>What is in the box</h2>
+        <div class="grid">
+          <div class="card"><h3>Engine</h3><p>Parses and validates BPMN XML, runs process instances and keeps their state in PostgreSQL.</p></div>
+          <div class="card"><h3>HTTP API</h3><p>Deploy definitions, start instances, read history and work with user tasks. Callers sign in with OpenID Connect.</p></div>
+          <div class="card"><h3>Worker</h3><p>Runs service tasks and timers. It shares a process with the API or runs on separate nodes.</p></div>
+          <div class="card"><h3>Modeler</h3><p>A page built on bpmn-js. It saves BPMN XML, deploys it and marks the elements the engine refused.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <h2>Supported BPMN elements</h2>
+        <table>
+          <tr><th>Events</th><td>Start, timer start, end, terminate end, intermediate timer, boundary timer (interrupting and non-interrupting)</td></tr>
+          <tr><th>Tasks</th><td>Service task, user task</td></tr>
+          <tr><th>Gateways</th><td>Exclusive, parallel</td></tr>
+          <tr><th>Structure</th><td>Sub-process, sequence flows with conditions and defaults</td></tr>
+        </table>
+        <p class="note">The modeler and the engine share one contract file, and tests on both sides check it. The modeler cannot offer an element the engine does not run.</p>
+      </div>
+    </section>
+
+    <section class="follow">
+      <div class="wrap">
+        <h2>Follow the build</h2>
+        <div class="grid">
+          <a href="https://www.youtube.com/@lanewrighthq"><div class="card"><h3>YouTube</h3><p>One video per feature: a short demo, then the code behind it.</p><small>youtube.com/@lanewrighthq</small></div></a>
+          <a href="https://medium.com/lanewrighthq"><div class="card"><h3>Medium</h3><p>Design decisions, what worked and what broke.</p><small>medium.com/lanewrighthq</small></div></a>
+          <a href="https://github.com/lanewrighthq"><div class="card"><h3>GitHub</h3><p>The source code will be published here under the Apache License 2.0.</p><small>github.com/lanewrighthq</small></div></a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">Lanewright is licensed under the Apache License 2.0. BPMN is a trademark of the Object Management Group.</div>
+  </footer>
+</body>
+</html>

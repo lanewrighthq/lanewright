@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Engine.Api/Engine.Api.csproj" />
+    <Project Path="src/Engine.Core/Engine.Core.csproj" />
+    <Project Path="src/Engine.Expressions/Engine.Expressions.csproj" />
+    <Project Path="src/Engine.Host/Engine.Host.csproj" />
+    <Project Path="src/Engine.Persistence/Engine.Persistence.csproj" />
+    <Project Path="src/Engine.Runtime/Engine.Runtime.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Engine.Core.Tests/Engine.Core.Tests.csproj" />
+    <Project Path="tests/Engine.Integration.Tests/Engine.Integration.Tests.csproj" />
+    <Project Path="tests/Engine.LoadTests/Engine.LoadTests.csproj" />
+  </Folder>
+</Solution>

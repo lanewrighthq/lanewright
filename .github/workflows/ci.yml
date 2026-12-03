@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  modeler:
+    name: Modeler
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CI: "true"
+      # Linux agents have no Microsoft Edge: use Playwright's own Chromium.
+      PLAYWRIGHT_CHANNEL: chromium-default
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: modeler/.nvmrc
+          cache: npm
+          cache-dependency-path: modeler/package-lock.json
+      - run: npm --prefix modeler ci
+      - run: npx --prefix modeler playwright install --with-deps chromium
+      - run: npm --prefix modeler run typecheck
+      - run: npm --prefix modeler test
+      - run: npm --prefix modeler run build
+
+  engine:
+    name: Engine
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - run: dotnet build BpmnEngine.slnx -warnaserror
+      - run: dotnet test --project tests/Engine.Core.Tests/Engine.Core.Tests.csproj
+      # The integration tests start their own postgres:17-alpine container (Testcontainers).
+      - run: dotnet test --project tests/Engine.Integration.Tests/Engine.Integration.Tests.csproj

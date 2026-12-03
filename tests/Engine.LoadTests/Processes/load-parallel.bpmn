@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:ext="urn:bpmn-engine:ext:1.0" id="Definitions_load_parallel" targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:process id="load-parallel" isExecutable="true">
+    <bpmn:startEvent id="start" />
+    <bpmn:sequenceFlow id="f0" sourceRef="start" targetRef="fork" />
+    <bpmn:parallelGateway id="fork" />
+    <bpmn:parallelGateway id="join" />
+    <bpmn:sequenceFlow id="fz" sourceRef="join" targetRef="end" />
+    <bpmn:endEvent id="end" />
+    <bpmn:serviceTask id="b01" ext:type="load-service" /><bpmn:sequenceFlow id="a01" sourceRef="fork" targetRef="b01" /><bpmn:sequenceFlow id="z01" sourceRef="b01" targetRef="join" />
+    <bpmn:serviceTask id="b02" ext:type="load-service" /><bpmn:sequenceFlow id="a02" sourceRef="fork" targetRef="b02" /><bpmn:sequenceFlow id="z02" sourceRef="b02" targetRef="join" />
+    <bpmn:serviceTask id="b03" ext:type="load-service" /><bpmn:sequenceFlow id="a03" sourceRef="fork" targetRef="b03" /><bpmn:sequenceFlow id="z03" sourceRef="b03" targetRef="join" />
+    <bpmn:serviceTask id="b04" ext:type="load-service" /><bpmn:sequenceFlow id="a04" sourceRef="fork" targetRef="b04" /><bpmn:sequenceFlow id="z04" sourceRef="b04" targetRef="join" />
+    <bpmn:serviceTask id="b05" ext:type="load-service" /><bpmn:sequenceFlow id="a05" sourceRef="fork" targetRef="b05" /><bpmn:sequenceFlow id="z05" sourceRef="b05" targetRef="join" />
+    <bpmn:serviceTask id="b06" ext:type="load-service" /><bpmn:sequenceFlow id="a06" sourceRef="fork" targetRef="b06" /><bpmn:sequenceFlow id="z06" sourceRef="b06" targetRef="join" />
+    <bpmn:serviceTask id="b07" ext:type="load-service" /><bpmn:sequenceFlow id="a07" sourceRef="fork" targetRef="b07" /><bpmn:sequenceFlow id="z07" sourceRef="b07" targetRef="join" />
+    <bpmn:serviceTask id="b08" ext:type="load-service" /><bpmn:sequenceFlow id="a08" sourceRef="fork" targetRef="b08" /><bpmn:sequenceFlow id="z08" sourceRef="b08" targetRef="join" />
+    <bpmn:serviceTask id="b09" ext:type="load-service" /><bpmn:sequenceFlow id="a09" sourceRef="fork" targetRef="b09" /><bpmn:sequenceFlow id="z09" sourceRef="b09" targetRef="join" />
+    <bpmn:serviceTask id="b10" ext:type="load-service" /><bpmn:sequenceFlow id="a10" sourceRef="fork" targetRef="b10" /><bpmn:sequenceFlow id="z10" sourceRef="b10" targetRef="join" />
+  </bpmn:process>
+</bpmn:definitions>

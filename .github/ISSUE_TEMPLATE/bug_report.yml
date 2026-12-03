@@ -1,0 +1,54 @@
+name: Bug report
+description: Something does not work as the documentation or the BPMN standard says
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not report security problems here. Follow SECURITY.md instead.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what you got.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: The smallest BPMN file and the requests that show the problem. Remove secrets and tokens.
+      render: text
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Engine (parsing or execution)
+        - HTTP API
+        - Worker (jobs, timers, outbox)
+        - Modeler
+        - Documentation
+        - Not sure
+    validations:
+      required: true
+  - type: input
+    id: commit
+    attributes:
+      label: Commit or version
+      placeholder: 3f33ae9
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Operating system, .NET SDK version, PostgreSQL version, and the browser for modeler problems.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or error response
+      description: The problem response of the API, or the lines of the engine log. Remove secrets and tokens.
+      render: text

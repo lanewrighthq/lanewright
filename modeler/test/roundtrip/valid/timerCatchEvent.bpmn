@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="definitions">
+  <bpmn:process id="p" isExecutable="true">
+    <bpmn:startEvent id="start">
+      <bpmn:outgoing>start-timerCatchEvent</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:intermediateCatchEvent id="timerCatchEvent">
+      <bpmn:incoming>start-timerCatchEvent</bpmn:incoming>
+      <bpmn:outgoing>timerCatchEvent-end</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="timerCatchEvent-definition">
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">PT5M</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:endEvent id="end">
+      <bpmn:incoming>timerCatchEvent-end</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="start-timerCatchEvent" sourceRef="start" targetRef="timerCatchEvent" />
+    <bpmn:sequenceFlow id="timerCatchEvent-end" sourceRef="timerCatchEvent" targetRef="end" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="diagram">
+    <bpmndi:BPMNPlane id="plane" bpmnElement="p">
+      <bpmndi:BPMNShape id="start_di" bpmnElement="start">
+        <dc:Bounds x="82" y="82" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="timerCatchEvent_di" bpmnElement="timerCatchEvent">
+        <dc:Bounds x="232" y="82" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="end_di" bpmnElement="end">
+        <dc:Bounds x="382" y="82" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="start-timerCatchEvent_di" bpmnElement="start-timerCatchEvent">
+        <di:waypoint x="118" y="100" />
+        <di:waypoint x="232" y="100" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="timerCatchEvent-end_di" bpmnElement="timerCatchEvent-end">
+        <di:waypoint x="268" y="100" />
+        <di:waypoint x="382" y="100" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

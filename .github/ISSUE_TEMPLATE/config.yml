@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question or idea
+    url: https://github.com/lanewrighthq/lanewright/discussions
+    about: Ask how something works, or talk an idea through, in Discussions.
+  - name: Security problem
+    url: https://github.com/lanewrighthq/lanewright/security/advisories/new
+    about: Report a vulnerability privately. Do not open a public issue.

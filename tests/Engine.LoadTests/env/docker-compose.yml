@@ -1,0 +1,58 @@
+# The dedicated PostgreSQL 18 of the load test (D2 a, D3). Used through env/load.ps1, which names the project and the env file.
+# Every server setting of the plan is here and nowhere else. fsync, synchronous_commit and full_page_writes are on, always (K108):
+# a number measured with them off is a false number.
+name: bpmn-load
+
+services:
+  postgres:
+    image: postgres:18.7-bookworm
+    container_name: bpmn-load-pg
+    restart: "no"
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run load.ps1 up}
+    ports:
+      - "127.0.0.1:${LOAD_PG_PORT:?run load.ps1 up}:5432"
+    volumes:
+      # The 18 images keep the data in a versioned folder below this one (PGDATA=/var/lib/postgresql/18/docker): J16.
+      - pgdata:/var/lib/postgresql
+    # The limits leave CPU and memory for the engine nodes and the generator; every result records them.
+    cpus: 12
+    mem_limit: 16g
+    shm_size: 1gb
+    command:
+      - postgres
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - pg_stat_statements.max=5000
+      - -c
+      - pg_stat_statements.track=top
+      - -c
+      - track_io_timing=on
+      - -c
+      - track_wal_io_timing=on
+      - -c
+      - max_connections=200
+      - -c
+      - shared_buffers=4GB
+      - -c
+      - effective_cache_size=12GB
+      - -c
+      - max_wal_size=16GB
+      - -c
+      - min_wal_size=2GB
+      - -c
+      - fsync=on
+      - -c
+      - synchronous_commit=on
+      - -c
+      - full_page_writes=on
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  pgdata:
+    name: bpmn-load-pgdata

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2560 1440" role="img" aria-label="Lanewright: open-source BPMN engine for .NET">
+  <!-- YouTube banner. Everything that must stay visible sits in the centre 1546 x 423 area. -->
+  <rect width="2560" height="1440" fill="#0F3D3E"/>
+  <g stroke="#F5EFE0" stroke-opacity="0.12" stroke-width="3">
+    <line x1="0" y1="360" x2="2560" y2="360"/>
+    <line x1="0" y1="1080" x2="2560" y2="1080"/>
+  </g>
+  <g transform="translate(530 505) scale(2.6)">
+    <circle cx="52" cy="42" r="12" fill="none" stroke="#F5EFE0" stroke-width="4"/>
+    <line x1="52" y1="56" x2="52" y2="80" stroke="#F5EFE0" stroke-width="6" stroke-linecap="round"/>
+    <path d="M52,85 Q57,105 77,110 Q57,115 52,135 Q47,115 27,110 Q47,105 52,85 Z M80,76 Q82,84 90,86 Q82,88 80,96 Q78,88 70,86 Q78,84 80,76 Z" fill="#EF9F27"/>
+    <line x1="83" y1="110" x2="96" y2="110" stroke="#F5EFE0" stroke-width="6" stroke-linecap="round"/>
+    <circle cx="114" cy="110" r="11" fill="none" stroke="#F5EFE0" stroke-width="7"/>
+  </g>
+  <text x="990" y="745" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="170" font-weight="600" letter-spacing="-3" fill="#F5EFE0">Lanewright</text>
+  <text x="998" y="832" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="54" fill="#F5EFE0" fill-opacity="0.78">Open-source BPMN engine for .NET</text>
+</svg>

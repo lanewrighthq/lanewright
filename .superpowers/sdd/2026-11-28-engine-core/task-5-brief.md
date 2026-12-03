@@ -1,0 +1,84 @@
+### Task 5: Deploy doğrulama kuralları
+
+**Files:**
+- Create: `src/Engine.Core/Parsing/DefinitionValidator.cs` (parser bunu çağırır; hata varsa `Definition = null`)
+- Test: `tests/Engine.Core.Tests/Parsing/ValidationTests.cs`
+
+**Interfaces:**
+- Consumes: Task 4.
+- Produces: aşağıdaki hata kodları (sabit string'ler, `ParseErrorCodes` statik sınıfında). Parser ilk hatada durmaz; tümünü toplar.
+
+| Kod | Koşul |
+|---|---|
+| `InvalidXml` | XML okunamıyor / DTD var |
+| `NoProcess` / `AmbiguousProcess` | süreç yok / birden fazla ve tam bir executable yok |
+| `UnsupportedElement` | desteklenmeyen eleman (ör. `scriptTask`, `inclusiveGateway`, message event, `callActivity`, multi-instance `loopCharacteristics`) — mesajda eleman adı |
+| `DuplicateId` | aynı id iki kez |
+| `MissingStartEvent` / `MultipleNoneStartEvents` | kökte veya sub-process'te none start sayısı ≠ 1 (kökte timer start ek olarak serbest; sub-process'te timer start yasak) |
+| `DanglingFlow` | sourceRef/targetRef yok veya farklı kapsamda |
+| `NoOutgoingFlow` | end event dışında çıkışsız düğüm |
+| `MissingHandlerType` | serviceTask'te `ext:type` yok |
+| `InvalidExpression` | koşul/şablon derlenemiyor (mesajda pozisyon) |
+| `InvalidTimer` | timer değeri literal ve geçersiz; intermediate/interrupting boundary'de `timeCycle` |
+| `InvalidDefaultFlow` | default flow gateway'in çıkışı değil |
+| `ConditionOnParallelGateway` | parallel gateway çıkışında koşul |
+| `InvalidBoundaryAttachment` | attachedToRef task/sub-process değil |
+
+- [ ] **Step 1: Failing testler** — her kod için bir `[Theory]` satırı: küçük bir `BpmnXml.Wrap(...)` gövdesi ve beklenen kod. Ek olarak:
+
+```csharp
+[Fact] public void Collects_all_errors() {
+    var r = Parser.Parse(BpmnXml.Wrap("""<startEvent id="s"/><scriptTask id="x"/><serviceTask id="y"/>"""));
+    Assert.False(r.Success);
+    Assert.Contains(r.Errors, e => e.Code == "UnsupportedElement" && e.ElementId == "x");
+    Assert.Contains(r.Errors, e => e.Code == "MissingHandlerType" && e.ElementId == "y");
+    Assert.Contains(r.Errors, e => e.Code == "NoOutgoingFlow" && e.ElementId == "s");
+}
+[Fact] public void Rejects_dtd() => Assert.Equal("InvalidXml", Parser.Parse("<!DOCTYPE x [<!ENTITY e SYSTEM \"file:///etc/passwd\">]><x>&e;</x>").Errors.Single().Code);
+```
+
+- [ ] **Step 2:** → FAIL. **Step 3:** Implement. **Step 4:** → PASS (Task 4 testleri de).
+- [ ] **Step 5:** Commit: `feat(core): deploy-time validation with error codes`
+
+---
+
+
+---
+
+## Controller rulings (binding; they override the plan text wherever they differ)
+
+- **R1** Task 1 Step 2 (`git init`) is already done: the repo exists and you are on branch `feat/engine-core`. Skip it.
+- **R2** Task 1 smoke test: instead of `Assert.True(true)`, assert that `Assembly.Load("Engine.Core")` and `Assembly.Load("Engine.Expressions")` succeed (a real wiring check).
+- **R3** Namespaces follow folders: `Engine.Core.Expressions`, `Engine.Core.Timers`, `Engine.Core.Model`, `Engine.Core.Parsing`, `Engine.Core.Execution`, `Engine.Core.Execution.Behaviors`, `Engine.Expressions`; tests `Engine.Core.Tests.<Folder>`.
+- **R4** Analyzer friction: a CA/IDE/xUnit rule that conflicts with a plan-mandated signature, shape or assertion may be turned off — for `src/` in the root `.editorconfig` or with a scoped `[SuppressMessage(..., Justification = "...")]`, for tests in `tests/.editorconfig` — each with a one-line justification, and each listed in your report. Test code may change syntax to satisfy the compiler/analyzers (e.g. collection-expression overload ambiguity in `Assert.Equal`) as long as what is asserted stays the same. Never change a plan-mandated public signature to please an analyzer.
+- **R5** Plan shorthand fields (`public T X;`, `= v`, `required`) mean properties: model records use `{ get; init; }` (with `required` / defaults as shown); state classes (`InstanceState`, `Token`, `ScopeInstance`) use mutable `{ get; set; }` with collections initialized empty.
+- **R6** Start events: the root scope needs ≥ 1 start event, at most one none start, any number of timer starts. `ProcessDefinition.NoneStartEventId` is `string?` (null for timer-only processes); `StartInstance` without `StartEventId` on such a definition throws `ExecutionException(UnknownStartEvent)`. Sub-process: exactly one none start, no timer start. `MissingStartEvent` = root with zero start events, or a sub-process without a none start; `MultipleNoneStartEvents` = more than one none start in one scope.
+- **R7** At `definitions` level only `process` elements are interpreted; everything else (collaboration / participant / messageFlow, bpmndi, message / signal / error definitions) is ignored. Inside process / subProcess: the plan's ignore list is ignored; any other element in the BPMN model namespace → `UnsupportedElement`; elements in foreign namespaces are ignored.
+- **R8** Task 4 adds `tests/Engine.Core.Tests/Harness/Fixtures.cs`: `public static class Fixtures { public static string Read(string fileName); }` reading `Fixtures/{fileName}` from the test output directory. Task 6's `EngineHarness.FromFixture` uses it.
+- **R9** Task 6's "Aktivite olmayan düğümden ayrılış" is a typo: the generic `Leave` rule (follow every outgoing flow whose condition is absent or true; none taken → incident `NoOutgoingFlowTaken`; condition evaluation error → incident `ConditionError`) applies to every node except exclusive and parallel gateways, which get their own selection in Task 9.
+- **R10** `Loop_without_wait_state_raises_incident` belongs to Task 9 (it needs exclusive gateways), not Task 6. Task 6 still implements `MaxNodeEntriesPerCommand` and the `LoopLimitExceeded` incident path.
+- **R11** Task 6 `State_roundtrips_through_serializer`: build an `InstanceState` by hand with every field populated (a token with Wait / WaitRefId / ArrivedViaFlowId / Boundaries, a child scope with ParentTokenId, an incident, a JoinArrivals entry, nested variables including `0.1`) and assert it is JSON-equal after Serialize → Deserialize.
+- **R12** The internal `ExecutionContext` is named `RunContext` (file `Execution/RunContext.cs`; `IFlowNodeBehavior.Enter(RunContext ctx, Token token)`) so it does not shadow `System.Threading.ExecutionContext`.
+- **R13** RunContext advances tokens through a FIFO work queue; tokens created by a split are enqueued in the node's XML outgoing-flow order.
+- **R14** Consuming a token at an end event emits `ElementCompleted` for that end event.
+- **R15** The job named by `CompleteJob` / `FailJob` / `FireTimer` is consumed by the caller: the runtime deletes its row; `EngineHarness` removes it from `OpenJobs` after any successful Execute of those commands (stale or not). The executor emits effects only for other jobs (new ones, or `JobCancelled` for cancelled ones).
+- **R16** One `CancelToken(token)` routine in RunContext handles all cancellation: created in Task 7 (user tasks), extended in Task 8 (jobs, incidents), Task 10 (timers, boundary jobs), Task 11 (sub-process → recursive child scopes). CancelInstance, interrupting boundaries and terminate end all use it.
+- **R17** State JSON (STJ source generation): camelCase, enums as strings (`UseStringEnumConverter = true`).
+- **R18** Task 12 purchase scenarios pass `amount` at Start and complete `request` with no variables before the asserted step.
+- **R19** Temporary target framework: the .NET 10 SDK is not installed (highest is 9.0.203). Use `global.json` `{"sdk":{"version":"9.0.203","rollForward":"latestFeature"}}` and `TargetFramework=net9.0`; everything else stays as written. Use no .NET 10- or C# 14-only APIs. The controller retargets to `net10.0` in a separate commit once the SDK is installed.
+- **R23** One strict ISO 8601 date-time parser for the whole engine: `Engine.Core.Timers.IsoDateTime.TryParse` (done in Task 3), used by `TimerSpec` and the expression `date()` function.
+- **R24** The BPMN parser trims leading/trailing whitespace of timer element text (`timeDuration` / `timeDate` / `timeCycle`), `conditionExpression` text and `ext:*` attribute values before handing them to `TimerSpec` / `ValueTemplate` / the compiler (bpmn-js may pretty-print element text).
+- **R25** A timer cycle interval must be at least `TimerSpec.MinimumCycleInterval` (1 s) — done in Task 3.
+- **R26** `ValueTemplate` syntax-error `Position` is the index in the raw value (done in Task 3); deploy errors (`InvalidExpression`) can report it next to the raw attribute.
+- **R27** A `default` attribute on any element other than an exclusive gateway is reported by the parser (Task 4) as `InvalidDefaultFlow` (phase 1 supports default flows only on exclusive gateways).
+- **R28** `ParseErrorCodes` also contains Task 4's `MissingId` and `InvalidAttribute` codes.
+- **R29** `BpmnParser.MaxElementDepth = 256`: deeper documents are rejected as `InvalidXml` while reading (Task 4).
+- **R30** Whitespace anywhere in `id` / `sourceRef` / `targetRef` / `attachedToRef` / `default` → `InvalidAttribute` (Task 4).
+- **R31** `InvalidExpression` positions refer to the raw attribute value / element text (Task 4).
+- **R32** `MissingId` errors carry the enclosing container id in `ElementId`; element children inside condition or timer text → `InvalidExpression` / `InvalidTimer` (Task 4).
+
+## Task 5 notes from the controller
+- Task 4 (committed) already defines `ParseErrorCodes` with: InvalidXml, NoProcess, AmbiguousProcess, UnsupportedElement, MissingId, DuplicateId, MissingStartEvent, MultipleNoneStartEvents, DanglingFlow, InvalidDefaultFlow, MissingHandlerType, InvalidAttribute, InvalidExpression, InvalidTimer, InvalidBoundaryAttachment — and already reports several of the table's rules (R6 start-event rules per scope, R27 stray `default`, R29–R32). Read `src/Engine.Core/Parsing/` first.
+- Your job: add `DefinitionValidator` for the table's remaining rules and make every row of the table hold. Not yet present: `NoOutgoingFlow`, `ConditionOnParallelGateway`. Verify, and add where missing: `DanglingFlow` for a missing **or cross-scope** source/target, `InvalidDefaultFlow` when an exclusive gateway's default flow is not one of its outgoing flows, `InvalidTimer` for `timeCycle` on an intermediate catch event or an interrupting boundary event, `InvalidBoundaryAttachment` when `attachedToRef` is not a task or sub-process.
+- Do not duplicate a check that Task 4 already does; if a rule fits better in the validator, move it there and keep one implementation. Every table row gets a `[Theory]` case in `ValidationTests` whether Task 4 or Task 5 implements it, plus the two `[Fact]`s from the brief.
+- Errors are collected, never thrown; `Definition` stays null when any error exists.

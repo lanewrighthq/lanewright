@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="definitions">
+  <bpmn:collaboration id="collaboration">
+    <bpmn:participant id="pool" processRef="p" />
+    <bpmn:textAnnotation id="note">
+      <bpmn:text>Checked by the manager</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:association id="task-note" sourceRef="task" targetRef="note" />
+    <bpmn:group id="group" categoryValueRef="group-category-value" />
+  </bpmn:collaboration>
+  <bpmn:process id="p" isExecutable="true">
+    <bpmn:laneSet id="lanes">
+      <bpmn:lane id="lane-top">
+        <bpmn:flowNodeRef>start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>task</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>gateway</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>approved</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="lane-bottom">
+        <bpmn:flowNodeRef>rejected</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="start">
+      <bpmn:outgoing>start-task</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="task">
+      <bpmn:incoming>start-task</bpmn:incoming>
+      <bpmn:outgoing>task-gateway</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="gateway" default="gateway-rejected">
+      <bpmn:incoming>task-gateway</bpmn:incoming>
+      <bpmn:outgoing>gateway-approved</bpmn:outgoing>
+      <bpmn:outgoing>gateway-rejected</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="approved">
+      <bpmn:incoming>gateway-approved</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="rejected">
+      <bpmn:incoming>gateway-rejected</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="start-task" sourceRef="start" targetRef="task" />
+    <bpmn:sequenceFlow id="task-gateway" sourceRef="task" targetRef="gateway">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${approved}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="gateway-approved" sourceRef="gateway" targetRef="approved">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${amount &gt; 100}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="gateway-rejected" sourceRef="gateway" targetRef="rejected" />
+  </bpmn:process>
+  <bpmn:category id="group-category">
+    <bpmn:categoryValue id="group-category-value" value="Approval" />
+  </bpmn:category>
+  <bpmndi:BPMNDiagram id="diagram">
+    <bpmndi:BPMNPlane id="plane" bpmnElement="collaboration">
+      <bpmndi:BPMNShape id="pool_di" bpmnElement="pool" isHorizontal="true" isExpanded="true">
+        <dc:Bounds x="132" y="82" width="1168" height="738" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="lane-top_di" bpmnElement="lane-top" isHorizontal="true">
+        <dc:Bounds x="162" y="82" width="1138" height="618" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="lane-bottom_di" bpmnElement="lane-bottom" isHorizontal="true">
+        <dc:Bounds x="162" y="700" width="1138" height="120" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="start_di" bpmnElement="start">
+        <dc:Bounds x="232" y="142" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="task_di" bpmnElement="task">
+        <dc:Bounds x="350" y="120" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="gateway_di" bpmnElement="gateway" isMarkerVisible="true">
+        <dc:Bounds x="525" y="135" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="approved_di" bpmnElement="approved">
+        <dc:Bounds x="682" y="142" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="rejected_di" bpmnElement="rejected">
+        <dc:Bounds x="532" y="742" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="start-task_di" bpmnElement="start-task">
+        <di:waypoint x="268" y="160" />
+        <di:waypoint x="350" y="160" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="task-gateway_di" bpmnElement="task-gateway">
+        <di:waypoint x="450" y="160" />
+        <di:waypoint x="525" y="160" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="gateway-approved_di" bpmnElement="gateway-approved">
+        <di:waypoint x="575" y="160" />
+        <di:waypoint x="682" y="160" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="gateway-rejected_di" bpmnElement="gateway-rejected">
+        <di:waypoint x="550" y="185" />
+        <di:waypoint x="550" y="742" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="task-note_di" bpmnElement="task-note">
+        <di:waypoint x="400" y="200" />
+        <di:waypoint x="400" y="320" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="note_di" bpmnElement="note">
+        <dc:Bounds x="350" y="320" width="100" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="group_di" bpmnElement="group">
+        <dc:Bounds x="600" y="220" width="200" height="160" />
+      </bpmndi:BPMNShape>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="definitions">
+  <bpmn:process id="p" isExecutable="true">
+    <bpmn:intermediateCatchEvent id="wait">
+      <bpmn:incoming>start-wait</bpmn:incoming>
+      <bpmn:outgoing>wait-end</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="wait-definition">
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">not-a-duration</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:startEvent id="start">
+      <bpmn:outgoing>start-wait</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:sequenceFlow id="start-wait" sourceRef="start" targetRef="wait" />
+    <bpmn:endEvent id="end">
+      <bpmn:incoming>wait-end</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="wait-end" sourceRef="wait" targetRef="end" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="diagram">
+    <bpmndi:BPMNPlane id="plane" bpmnElement="p">
+      <bpmndi:BPMNShape id="wait_di" bpmnElement="wait">
+        <dc:Bounds x="232" y="82" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="start_di" bpmnElement="start">
+        <dc:Bounds x="82" y="82" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="end_di" bpmnElement="end">
+        <dc:Bounds x="382" y="82" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="start-wait_di" bpmnElement="start-wait">
+        <di:waypoint x="118" y="100" />
+        <di:waypoint x="232" y="100" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="wait-end_di" bpmnElement="wait-end">
+        <di:waypoint x="268" y="100" />
+        <di:waypoint x="382" y="100" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

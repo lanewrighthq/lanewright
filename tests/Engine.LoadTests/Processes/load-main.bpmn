@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:ext="urn:bpmn-engine:ext:1.0" id="Definitions_load_main" targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:process id="load-main" isExecutable="true">
+    <bpmn:startEvent id="start" />
+    <bpmn:sequenceFlow id="f_start" sourceRef="start" targetRef="entry" />
+    <bpmn:exclusiveGateway id="entry" default="f_review" />
+    <bpmn:sequenceFlow id="f_skip" sourceRef="entry" targetRef="approve">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${skipReview == true}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f_review" sourceRef="entry" targetRef="review" />
+    <bpmn:userTask id="review" ext:assignee="${owner}" />
+    <bpmn:boundaryEvent id="sla" attachedToRef="review">
+      <bpmn:timerEventDefinition id="sla_timer"><bpmn:timeDuration xsi:type="bpmn:tFormalExpression">P30D</bpmn:timeDuration></bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+    <bpmn:sequenceFlow id="f_sla" sourceRef="sla" targetRef="sla_end" />
+    <bpmn:endEvent id="sla_end" />
+    <bpmn:sequenceFlow id="f_reviewed" sourceRef="review" targetRef="route" />
+    <bpmn:exclusiveGateway id="route" default="f_direct" />
+    <bpmn:sequenceFlow id="f_service" sourceRef="route" targetRef="notify">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${route == "service"}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f_timer" sourceRef="route" targetRef="wait">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${route == "timer"}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f_direct" sourceRef="route" targetRef="approve" />
+    <bpmn:serviceTask id="notify" ext:type="load-service" ext:retries="3" />
+    <bpmn:sequenceFlow id="f_notified" sourceRef="notify" targetRef="approve" />
+    <bpmn:intermediateCatchEvent id="wait">
+      <bpmn:timerEventDefinition id="wait_timer"><bpmn:timeDuration xsi:type="bpmn:tFormalExpression">${wait}</bpmn:timeDuration></bpmn:timerEventDefinition>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:sequenceFlow id="f_waited" sourceRef="wait" targetRef="approve" />
+    <bpmn:userTask id="approve" ext:candidateGroups="${group}" />
+    <bpmn:sequenceFlow id="f_approved" sourceRef="approve" targetRef="end" />
+    <bpmn:endEvent id="end" />
+  </bpmn:process>
+</bpmn:definitions>

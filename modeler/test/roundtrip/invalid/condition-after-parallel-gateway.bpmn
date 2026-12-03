@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="definitions">
+  <bpmn:process id="p" isExecutable="true">
+    <bpmn:parallelGateway id="fork">
+      <bpmn:incoming>start-fork</bpmn:incoming>
+      <bpmn:outgoing>fork-end-a</bpmn:outgoing>
+      <bpmn:outgoing>fork-end-b</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:startEvent id="start">
+      <bpmn:outgoing>start-fork</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:sequenceFlow id="start-fork" sourceRef="start" targetRef="fork" />
+    <bpmn:endEvent id="end-a">
+      <bpmn:incoming>fork-end-a</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="fork-end-a" sourceRef="fork" targetRef="end-a">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${amount &gt; 100}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:endEvent id="end-b">
+      <bpmn:incoming>fork-end-b</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="fork-end-b" sourceRef="fork" targetRef="end-b" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="diagram">
+    <bpmndi:BPMNPlane id="plane" bpmnElement="p">
+      <bpmndi:BPMNShape id="fork_di" bpmnElement="fork">
+        <dc:Bounds x="225" y="75" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="start_di" bpmnElement="start">
+        <dc:Bounds x="82" y="82" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="end-a_di" bpmnElement="end-a">
+        <dc:Bounds x="382" y="82" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="end-b_di" bpmnElement="end-b">
+        <dc:Bounds x="382" y="282" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="start-fork_di" bpmnElement="start-fork">
+        <di:waypoint x="118" y="100" />
+        <di:waypoint x="225" y="100" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="fork-end-a_di" bpmnElement="fork-end-a">
+        <di:waypoint x="275" y="100" />
+        <di:waypoint x="382" y="100" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="fork-end-b_di" bpmnElement="fork-end-b">
+        <di:waypoint x="250" y="125" />
+        <di:waypoint x="250" y="300" />
+        <di:waypoint x="382" y="300" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

@@ -1,0 +1,33 @@
+{
+  "name": "bpmn-engine-modeler",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "engines": {
+    "node": ">=24.11 <25",
+    "npm": ">=11"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "npm run check && vite build",
+    "check": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json && tsc --noEmit -p tsconfig.node.json",
+    "typecheck": "npm run check",
+    "test": "vitest run",
+    "test:update": "vitest run -u",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@bpmn-io/properties-panel": "3.60.2",
+    "bpmn-js": "18.33.1",
+    "bpmn-js-properties-panel": "5.65.4",
+    "diagram-js": "15.30.1"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "@vitest/browser-playwright": "5.1.2",
+    "playwright": "1.65.1",
+    "typescript": "6.0.3",
+    "vite": "8.3.8",
+    "vitest": "5.1.2"
+  }
+}

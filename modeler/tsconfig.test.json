@@ -1,0 +1,8 @@
+{
+  // The tests see the source and the Vitest globals; the source never sees the globals.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["vite/client", "vitest/browser"]
+  },
+  "include": ["src", "test"]
+}

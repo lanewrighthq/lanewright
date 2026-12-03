@@ -1,0 +1,37 @@
+{
+  "flowElements": [
+    { "key": "startEvent", "type": "bpmn:StartEvent", "palette": true },
+    { "key": "timerStartEvent", "type": "bpmn:StartEvent", "eventDefinitionType": "bpmn:TimerEventDefinition", "palette": true, "notInSubProcess": true },
+    { "key": "endEvent", "type": "bpmn:EndEvent", "palette": true },
+    { "key": "terminateEndEvent", "type": "bpmn:EndEvent", "eventDefinitionType": "bpmn:TerminateEventDefinition", "palette": true },
+    { "key": "timerCatchEvent", "type": "bpmn:IntermediateCatchEvent", "eventDefinitionType": "bpmn:TimerEventDefinition", "palette": true },
+    { "key": "timerBoundaryEvent", "type": "bpmn:BoundaryEvent", "eventDefinitionType": "bpmn:TimerEventDefinition", "cancelActivity": true, "palette": false },
+    { "key": "nonInterruptingTimerBoundaryEvent", "type": "bpmn:BoundaryEvent", "eventDefinitionType": "bpmn:TimerEventDefinition", "cancelActivity": false, "palette": false },
+    { "key": "userTask", "type": "bpmn:UserTask", "palette": true, "appendable": true },
+    { "key": "serviceTask", "type": "bpmn:ServiceTask", "palette": true, "appendable": true },
+    { "key": "exclusiveGateway", "type": "bpmn:ExclusiveGateway", "palette": true },
+    { "key": "parallelGateway", "type": "bpmn:ParallelGateway", "palette": true },
+    { "key": "subProcess", "type": "bpmn:SubProcess", "palette": true }
+  ],
+  "connections": ["bpmn:SequenceFlow", "bpmn:Association"],
+  "artifacts": ["bpmn:TextAnnotation", "bpmn:Group", "bpmn:Participant", "bpmn:Lane"],
+  "integerRanges": {
+    "ext:retries": { "min": 1, "max": 100, "default": 3 }
+  },
+  "requiredAttributes": {
+    "bpmn:ServiceTask": ["ext:type"]
+  },
+  "sequenceFlows": {
+    "defaultFrom": ["bpmn:ExclusiveGateway"],
+    "noConditionFrom": ["bpmn:ParallelGateway"]
+  },
+  "api": { "deployments": "/deployments", "me": "/me", "filePart": "file" },
+  "members": {
+    "deployment": { "key": "key", "version": "version", "isNewVersion": "isNewVersion" },
+    "caller": { "userId": "userId", "tenantId": "tenantId", "roles": "roles" },
+    "deploymentError": { "elementId": "elementId", "code": "code", "message": "message" },
+    "problem": { "code": "code", "traceId": "traceId", "errors": "errors" }
+  },
+  "deployRoles": ["engine-admin", "engine-deployer"],
+  "problemCodes": { "invalidDefinition": "invalid-definition", "invalidIdentity": "invalid-identity" }
+}

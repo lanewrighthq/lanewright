@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-label="Lanewright">
+  <rect width="160" height="160" rx="36" fill="#0F3D3E"/>
+  <g transform="translate(-12 -4)">
+    <circle cx="54" cy="38" r="12" fill="#EF9F27"/>
+    <polyline points="54,62 54,116 110,116" fill="none" stroke="#F5EFE0" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+    <polygon points="110,94 136,116 110,138" fill="#F5EFE0" stroke="#F5EFE0" stroke-width="6" stroke-linejoin="round"/>
+  </g>
+</svg>

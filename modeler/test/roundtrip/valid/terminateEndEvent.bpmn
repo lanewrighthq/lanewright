@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="definitions">
+  <bpmn:process id="p" isExecutable="true">
+    <bpmn:startEvent id="start">
+      <bpmn:outgoing>start-terminateEndEvent</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:endEvent id="terminateEndEvent">
+      <bpmn:incoming>start-terminateEndEvent</bpmn:incoming>
+      <bpmn:terminateEventDefinition id="terminateEndEvent-definition" />
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="start-terminateEndEvent" sourceRef="start" targetRef="terminateEndEvent" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="diagram">
+    <bpmndi:BPMNPlane id="plane" bpmnElement="p">
+      <bpmndi:BPMNShape id="start_di" bpmnElement="start">
+        <dc:Bounds x="82" y="82" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="terminateEndEvent_di" bpmnElement="terminateEndEvent">
+        <dc:Bounds x="232" y="82" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="start-terminateEndEvent_di" bpmnElement="start-terminateEndEvent">
+        <di:waypoint x="118" y="100" />
+        <di:waypoint x="232" y="100" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

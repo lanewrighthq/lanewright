@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" IncludeAssets="runtime; build; native; contentfiles; analyzers; buildtransitive" />
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Engine.Core/Engine.Core.csproj" />
+    <ProjectReference Include="../../src/Engine.Expressions/Engine.Expressions.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <ModelerRoundTripFiles>../../modeler/test/roundtrip/**</ModelerRoundTripFiles>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="Fixtures/**" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../modeler/ext-moddle.json" Link="Fixtures/Modeler/ext-moddle.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../modeler/engine-contract.json" Link="Fixtures/Modeler/engine-contract.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(ModelerRoundTripFiles)" Link="Fixtures/Modeler/roundtrip/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <ModelerRoundTripFile Include="$(ModelerRoundTripFiles)" />
+  </ItemGroup>
+
+  <!--
+    The copy of the golden files never deletes a file whose source was renamed or removed, so a test cannot list the
+    output folder. This writes the list the build saw into the assembly; ModelerFiles.RoundTripFiles reads it.
+  -->
+  <Target Name="ListModelerRoundTripFiles" BeforeTargets="GenerateAssemblyInfo;GetAssemblyAttributes">
+    <ItemGroup>
+      <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+        <_Parameter1>ModelerRoundTripFiles</_Parameter1>
+        <_Parameter2>@(ModelerRoundTripFile->'%(RecursiveDir)%(Filename)%(Extension)', '|')</_Parameter2>
+      </AssemblyAttribute>
+    </ItemGroup>
+  </Target>
+
+</Project>

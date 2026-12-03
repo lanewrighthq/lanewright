@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>Engine.LoadTests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Npgsql" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Engine.Host/Engine.Host.csproj" />
+    <ProjectReference Include="../../src/Engine.Persistence/Engine.Persistence.csproj" />
+    <ProjectReference Include="../../src/Engine.Runtime/Engine.Runtime.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Engine.Integration.Tests" />
+  </ItemGroup>
+
+  <!-- The profiles and the two processes are read by the tool and by its tests from the same bytes, wherever they run. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Profiles/*.json" LogicalName="Engine.LoadTests.Resources.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Processes/*.bpmn" LogicalName="Engine.LoadTests.Resources.%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>
