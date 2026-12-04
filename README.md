@@ -104,6 +104,23 @@ Every setting, the roles, the health endpoints, logging and telemetry are descri
 | `tests/` | Unit, integration and load tests |
 | `docs/` | Operations and performance notes |
 
+## How it was built
+
+Season 0 of the video series shows the code at the end of phase one (tag [`phase-1`](https://github.com/lanewrighthq/lanewright/tree/phase-1)). Each episode has a video, and most
+have an article that explains the decisions.
+
+| Episode | Topic | Video | Article |
+|---|---|---|---|
+| Trailer | Why a BPMN engine for .NET, and why with AI | [Watch](https://youtu.be/ubzFMyetSDQ) | |
+| 2 | Running BPMN without a database | [Watch](https://youtu.be/qmTwEsf-ZMo) | [Read](https://medium.com/lanewrighthq/the-token-model-and-the-state-machine-79441665b16b) |
+| 3 | Writing our own expression language | [Watch](https://youtu.be/e5tHS7dxvOg) | [Read](https://medium.com/lanewrighthq/why-not-an-existing-script-engine-79d2db97be4e) |
+| 4 | Storage and concurrency | [Watch](https://youtu.be/xpbVBYjQEQU) | [Read](https://medium.com/lanewrighthq/what-happens-when-two-commands-arrive-together-a0647ba74349) |
+| 5 | Jobs, timers and the outbox | [Watch](https://youtu.be/mqLutbAIfo4) | [Read](https://medium.com/lanewrighthq/what-if-a-step-runs-twice-bec7bb4266aa) |
+| 6 | The API and its security | [Watch](https://youtu.be/kFaP8SWKyaI) | [Read](https://medium.com/lanewrighthq/an-error-response-must-never-leak-a-secret-and-the-test-for-it-d85458b03a2d) |
+| 7 | The contract between the modeler and the engine | [Watch](https://youtu.be/K7aQlXtRHZ8) | |
+| 8 | The load test: what broke | [Watch](https://youtu.be/qVYOgu970Hc) | |
+| 9 | How it was built with AI | [Watch](https://youtu.be/fOoZZ-bHZ9k) | |
+
 ## Contributing
 
 Bug reports and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first. To report a security problem,
