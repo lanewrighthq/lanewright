@@ -1,4 +1,5 @@
 using Engine.LoadTests.Hosting;
+using Engine.LoadTests.Profiles;
 using Microsoft.Extensions.Configuration;
 
 namespace Engine.LoadTests.Commands;
@@ -7,9 +8,9 @@ namespace Engine.LoadTests.Commands;
 internal sealed class ToolSettings
 {
     public const string ConnectionString = SettingKeys.ConnectionString;
-    public const string ArtifactsDirectory = "Load:ArtifactsDirectory";
-    public const string ProfileName = "Load:Name";
-    public const string Commit = "Load:Commit";
+    public const string ArtifactsDirectory = $"{LoadProfile.Section}:ArtifactsDirectory";
+    public const string ProfileName = $"{LoadProfile.Section}:{nameof(LoadProfile.Name)}";
+    public const string Commit = $"{LoadProfile.Section}:Commit";
 
     private readonly IConfigurationRoot _configuration;
 
@@ -33,4 +34,10 @@ internal sealed class ToolSettings
         long.TryParse(Required(key), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number)
             ? number
             : throw new ArgumentException($"The setting {key} must be a whole number.");
+
+    /// <exception cref="ArgumentException">The setting is missing or not a share from 0 to 1.</exception>
+    public double RequiredShare(string key) =>
+        double.TryParse(Required(key), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var share) && share is >= 0 and <= 1
+            ? share
+            : throw new ArgumentException($"The setting {key} must be a share from 0 to 1.");
 }

@@ -54,6 +54,21 @@ public sealed class LoadHandlerTests
     }
 
     [Fact]
+    public async Task Ignore_answers_after_its_delay_even_when_it_is_cancelled()
+    {
+        // The slow-handler scenario: the executor gives up on the handler (engine.jobs.abandoned), the handler goes on.
+        var time = new FakeTimeProvider();
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var pending = Handler(time, LoadHandlerMode.Ignore).HandleAsync(Context("t01"), cts.Token);
+
+        await cts.CancelAsync();
+        Assert.False(pending.IsCompleted);
+        time.Advance(Delay);
+
+        Assert.Equal(true, (bool?)(await pending)!["handled"]);
+    }
+
+    [Fact]
     public async Task Only_the_named_tenants_are_slowed()
     {
         var time = new FakeTimeProvider();

@@ -1,3 +1,4 @@
+using Engine.LoadTests.Profiles;
 using Engine.LoadTests.Results;
 using Engine.LoadTests.Running;
 
@@ -9,7 +10,7 @@ namespace Engine.LoadTests.Commands;
 /// </summary>
 internal static class CheckCommand
 {
-    public const string ResultFileSetting = "Load:Result";
+    public const string ResultFileSetting = $"{LoadProfile.Section}:Result";
 
     public static async Task<int> RunAsync(string[] args, CancellationToken ct)
     {

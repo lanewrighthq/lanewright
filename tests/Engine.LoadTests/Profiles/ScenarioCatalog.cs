@@ -90,14 +90,14 @@ internal static class ScenarioCatalog
             })),
         new(
             Outage, false, "What do the 503s, the pool recovery, the log volume and the frozen gauges look like (M4, M7)?", [],
-            "load.ps1 outage pause 30, then load.ps1 outage stop 30, inside the window", true, profile => profile),
+            "not runnable on the local server (T10): load.ps1 refuses it; it needs a dedicated server", false, profile => profile),
         new(
             Telemetry, true, "What does export, sampling and the log file cost (final-fix notes)?",
             [SettingKeys.Argument(SettingKeys.TraceSampleRatio, SampledTraces.ToString(System.Globalization.CultureInfo.InvariantCulture))],
             "start the nodes once for each variant: export off, all signals at 100 %, traces sampled, log file off", true, profile => profile),
         new(
             Deploy, false, "How long does a 4 MiB deployment take, and what do 1000 versions of one key cost (Plan 2 M11, Plan 3 #5)?", [],
-            string.Empty, false, profile => profile),
+            "read the api node's memory before and after (Get-Process); the run writes deploy-result.json", true, profile => profile),
     ];
 
     public static IReadOnlyList<string> Names { get; } = [.. All.Select(scenario => scenario.Name)];

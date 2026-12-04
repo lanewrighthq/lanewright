@@ -4,27 +4,27 @@ using Npgsql;
 namespace Engine.LoadTests.Hosting;
 
 /// <summary>
-/// The tool connects to load databases only (K109, review focus 3): a database whose name starts with <see cref="Prefix"/>,
-/// never the shared server on this machine. Every verb calls this before it opens a connection. The messages name the
-/// rule and never the connection string.
+/// The tool connects to load databases only (K109, review focus 3): a database whose name starts with <see cref="Prefix"/>.
+/// The server is this machine's shared PostgreSQL service (T10), so the name is the rule: nothing outside the prefix is opened.
+/// Every verb calls this before it opens a connection. The messages name the rule and never the connection string.
 /// </summary>
 internal static partial class DatabaseGuard
 {
     public const string Prefix = "engine_load_";
 
-    /// <summary>The longest part of a name after <see cref="Prefix"/>.</summary>
-    public const int MaxSuffixLength = 40;
+    // The longest part of a name after the prefix, as text: a constant pattern is built from constant strings only.
+    private const string MaxSuffixText = "40";
 
-    /// <summary>The names the guard accepts; <c>env/load.ps1</c> checks the same pattern.</summary>
-    public const string NamePattern = "^engine_load_[a-z0-9_]{1,40}$";
+    /// <summary>The longest part of a name after <see cref="Prefix"/>.</summary>
+    public static readonly int MaxSuffixLength = int.Parse(MaxSuffixText, System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>The names the guard accepts; <c>env/load.ps1</c> checks the same pattern. <c>\z</c>, not <c>$</c>, which also matches before a final newline.</summary>
+    public const string NamePattern = "^" + Prefix + "[a-z0-9_]{1," + MaxSuffixText + "}\\z";
 
     /// <summary>The databases the seeder fills and the runs clone; a run never starts on one (J19).</summary>
     public const string TemplatePrefix = Prefix + "seed_";
 
-    /// <summary>The port of PostgreSQL's default installation: the owner's shared server when the host is this machine (J21).</summary>
-    public const int SharedServerPort = 5432;
-
-    /// <exception cref="InvalidOperationException">The database name is outside the prefix, or the server is this machine's shared one.</exception>
+    /// <exception cref="InvalidOperationException">The database name is outside the prefix.</exception>
     public static void Require(string connectionString)
     {
         var settings = Parse(connectionString);
@@ -32,12 +32,6 @@ internal static partial class DatabaseGuard
         {
             throw new InvalidOperationException(
                 $"The load tool connects only to a database whose name matches {NamePattern}; this connection string does not name one.");
-        }
-
-        if (settings.Port == SharedServerPort && IsThisMachine(settings.Host))
-        {
-            throw new InvalidOperationException(
-                $"The load tool never connects to port {SharedServerPort} of this machine: that is the shared PostgreSQL server.");
         }
     }
 
@@ -77,9 +71,4 @@ internal static partial class DatabaseGuard
             throw new InvalidOperationException("The connection string cannot be read; the load tool does not connect with it.");
         }
     }
-
-    // A list of hosts counts as this machine when any of them is: the driver may pick it.
-    private static bool IsThisMachine(string? hosts) =>
-        string.IsNullOrWhiteSpace(hosts)
-        || hosts.Split(',', StringSplitOptions.TrimEntries).Any(host => host.StartsWith('/') || Loopback.IsHost(host));
 }

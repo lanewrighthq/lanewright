@@ -30,6 +30,23 @@ internal static class DiskBudget
     }
 
     /// <summary>
+    /// The budget is not the only limit: the drive of the server's data directory must also have room for what the step plans,
+    /// because the server is shared (T10) and its other databases take from the same drive.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">A number is negative.</exception>
+    public static BudgetVerdict CheckFree(long freeBytes, long plannedBytes)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(freeBytes);
+        ArgumentOutOfRangeException.ThrowIfNegative(plannedBytes);
+
+        var fits = plannedBytes <= freeBytes;
+        var message = fits
+            ? $"The data drive has room: planned {Gb(plannedBytes)} of {Gb(freeBytes)} GB free."
+            : $"The data drive is too small: planned {Gb(plannedBytes)} GB, {Gb(freeBytes)} GB free.";
+        return new BudgetVerdict(fits, plannedBytes, freeBytes - plannedBytes, message);
+    }
+
+    /// <summary>
     /// What a step will hold beyond what is on disk now: the bytes it adds, the growth every run database still has in front of it,
     /// and the log that may still fill up to its cap. A step that fits today but not once its run has written is refused here.
     /// </summary>
@@ -47,6 +64,28 @@ internal static class DiskBudget
         ArgumentOutOfRangeException.ThrowIfNegative(walCapBytes);
 
         return checked(addedBytes + (runDatabasesAfter * runGrowthBytes) + Math.Max(0, walCapBytes - walBytes));
+    }
+
+    /// <summary>
+    /// What a seed adds: the measured bytes per instance, plus the large states beyond the share that measurement was made with.
+    /// A share below the measured one plans the measured size (the safe side).
+    /// </summary>
+    /// <param name="bytesPerInstance">What an instance took in a measured seed, history included.</param>
+    /// <param name="measuredLargeShare">The large-state share of that measured seed.</param>
+    /// <param name="bytesPerLargeState">What a large state adds to an instance over a normal one.</param>
+    /// <exception cref="ArgumentOutOfRangeException">A number is negative, or a share is not from 0 to 1.</exception>
+    public static long SeedBytes(long instances, double largeShare, long bytesPerInstance, double measuredLargeShare, long bytesPerLargeState)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(instances);
+        ArgumentOutOfRangeException.ThrowIfNegative(bytesPerInstance);
+        ArgumentOutOfRangeException.ThrowIfNegative(bytesPerLargeState);
+        ArgumentOutOfRangeException.ThrowIfNegative(largeShare);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(largeShare, 1);
+        ArgumentOutOfRangeException.ThrowIfNegative(measuredLargeShare);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(measuredLargeShare, 1);
+
+        var extraLarge = (long)Math.Ceiling(instances * Math.Max(0, largeShare - measuredLargeShare));
+        return checked((instances * bytesPerInstance) + (extraLarge * bytesPerLargeState));
     }
 
     /// <summary>The size of a dataset of <paramref name="targetInstances"/>, from a measured one: the fixed part stays, the rest grows linearly.</summary>

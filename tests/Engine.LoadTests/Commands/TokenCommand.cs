@@ -1,5 +1,6 @@
 using Engine.LoadTests.Hosting;
 using Engine.LoadTests.Populations;
+using Engine.LoadTests.Profiles;
 
 namespace Engine.LoadTests.Commands;
 
@@ -9,10 +10,10 @@ namespace Engine.LoadTests.Commands;
 /// </summary>
 internal static class TokenCommand
 {
-    public const string TenantKey = "Load:Tenant";
-    public const string UserKey = "Load:User";
-    public const string RolesKey = "Load:Roles";
-    public const string GroupsKey = "Load:Groups";
+    public const string TenantKey = $"{LoadProfile.Section}:Tenant";
+    public const string UserKey = $"{LoadProfile.Section}:User";
+    public const string RolesKey = $"{LoadProfile.Section}:Roles";
+    public const string GroupsKey = $"{LoadProfile.Section}:Groups";
 
     /// <summary>How long a printed token is valid.</summary>
     public static readonly TimeSpan Lifetime = TimeSpan.FromHours(1);

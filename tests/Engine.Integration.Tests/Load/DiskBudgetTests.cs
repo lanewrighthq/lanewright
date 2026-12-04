@@ -57,6 +57,15 @@ public sealed class DiskBudgetTests
     }
 
     [Fact]
+    public void A_seed_plans_the_large_states_beyond_the_measured_share_and_never_less_than_the_measurement()
+    {
+        Assert.Equal(1000 * 7000, DiskBudget.SeedBytes(1000, largeShare: 0.10, 7000, measuredLargeShare: 0.10, bytesPerLargeState: 16000));
+        Assert.Equal(1000 * 7000, DiskBudget.SeedBytes(1000, largeShare: 0, 7000, measuredLargeShare: 0.10, bytesPerLargeState: 16000));
+        Assert.InRange(DiskBudget.SeedBytes(1000, largeShare: 1, 7000, measuredLargeShare: 0.10, bytesPerLargeState: 16000), (1000 * 7000) + (900 * 16000), (1000 * 7000) + (901 * 16000));
+        Assert.Throws<ArgumentOutOfRangeException>(() => DiskBudget.SeedBytes(1000, largeShare: 1.5, 7000, 0.10, 16000));
+    }
+
+    [Fact]
     public void A_projection_without_a_measurement_is_refused()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => DiskBudget.Project(100, 0, measuredInstances: 0, targetInstances: 10));
@@ -64,7 +73,7 @@ public sealed class DiskBudgetTests
     }
 
     // The sizes of the Task 1 report (GiB): the template 12.6, one clone 12.6, a run grows its database by 17, the log caps at 16,
-    // the image takes 0.6.
+    // and 0.6 of other files (Task 1 measured a container image there; kept as a small fixed part of what is used).
     private const long Template = 126 * Gb / 10;
     private const long RunGrowth = 17 * Gb;
     private const long WalCap = 16 * Gb;
@@ -106,6 +115,17 @@ public sealed class DiskBudgetTests
     }
 
     [Fact]
+    public void A_step_that_fits_the_budget_is_still_refused_when_the_data_drive_has_no_room()
+    {
+        Assert.True(DiskBudget.CheckFree(freeBytes: 40 * Gb, plannedBytes: 40 * Gb).Fits);
+        var verdict = DiskBudget.CheckFree(freeBytes: 20 * Gb, plannedBytes: 30 * Gb);
+
+        Assert.False(verdict.Fits);
+        Assert.Equal(-10 * Gb, verdict.RemainingBytes);
+        Assert.Throws<ArgumentOutOfRangeException>(() => DiskBudget.CheckFree(-1, 0));
+    }
+
+    [Fact]
     public void The_script_passes_the_run_growth_and_the_log_to_the_gate_from_one_named_setting_each()
     {
         var script = LoadFiles.Read("env/load.ps1");
@@ -114,7 +134,7 @@ public sealed class DiskBudgetTests
         foreach (var key in new[]
         {
             BudgetCommand.UsedBytes, BudgetCommand.AddedBytes, BudgetCommand.RunDatabasesAfter, BudgetCommand.RunGrowthBytes,
-            BudgetCommand.WalBytes, BudgetCommand.WalCapBytes, BudgetCommand.LimitGb,
+            BudgetCommand.WalBytes, BudgetCommand.WalCapBytes, BudgetCommand.FreeBytes, BudgetCommand.LimitGb,
         })
         {
             Assert.Contains($"--{key}=", script, StringComparison.Ordinal);

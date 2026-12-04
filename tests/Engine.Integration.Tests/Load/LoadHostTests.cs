@@ -100,7 +100,7 @@ public sealed class LoadHostTests(PostgresFixture fixture) : DatabaseTest(fixtur
     {
         var failure = Assert.Throws<InvalidOperationException>(() => LoadHost.Build(
             [
-                "--Engine:ConnectionString=Host=127.0.0.1;Port=55432;Database=engine;Username=postgres;Password=s3cret-value-xyz",
+                "--Engine:ConnectionString=Host=127.0.0.1;Port=5432;Database=engine;Username=postgres;Password=s3cret-value-xyz",
                 $"--{LoadTokens.KeyConfigurationKey}={NewKey()}",
             ]));
 

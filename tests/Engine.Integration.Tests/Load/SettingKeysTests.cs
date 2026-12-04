@@ -11,7 +11,7 @@ namespace Engine.Integration.Tests.Load;
 /// <summary>The keys the tool types for the engine host reach the real options: a rename in the engine breaks these, not a run.</summary>
 public sealed class SettingKeysTests
 {
-    private const string FakeConnection = "Host=127.0.0.1;Port=55432;Database=engine_load_keys";
+    private const string FakeConnection = "Host=127.0.0.1;Port=5432;Database=engine_load_keys";
     private const int PoolSize = 7;
 
     [Fact]

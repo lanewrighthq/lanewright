@@ -24,7 +24,12 @@ internal sealed class DatasetReader(NpgsqlDataSource dataSource)
     }
 
     /// <summary>The active instances, counted: a run compares the count before and after it.</summary>
-    public Task<long> ActiveInstancesAsync(CancellationToken ct) => ScalarAsync(StatSql.InstanceCount, [], ct);
+    /// <summary>
+    /// The active instances: counted when <paramref name="exact"/>, else the planner's estimate. A count of the 2 M dataset after a
+    /// 30-minute run took longer than the command timeout (its pages were no longer all-visible), and the run lost its result.
+    /// </summary>
+    public Task<long> ActiveInstancesAsync(bool exact, CancellationToken ct) =>
+        exact ? ScalarAsync(StatSql.InstanceCount, [], ct) : EstimateAsync(StatSql.ProcessInstanceTable, ct);
 
     public Task<long> OutboxPendingAsync(CancellationToken ct) => ScalarAsync(StatSql.OutboxCount, [], ct);
 

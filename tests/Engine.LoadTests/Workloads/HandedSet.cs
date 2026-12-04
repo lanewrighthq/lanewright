@@ -33,6 +33,16 @@ internal sealed class HandedSet(int generationSize)
         }
     }
 
+    /// <summary>Forgets a task that was not handed out after all (its queue was full).</summary>
+    public void Forget(Guid taskId)
+    {
+        lock (_gate)
+        {
+            _current.Remove(taskId);
+            _previous.Remove(taskId);
+        }
+    }
+
     /// <summary>How many tasks are remembered now; never more than twice the generation size.</summary>
     public int Count
     {

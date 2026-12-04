@@ -18,8 +18,11 @@ namespace Engine.LoadTests.Commands;
 /// </summary>
 internal static class SeedCommand
 {
-    private static readonly TimeSpan OutboxDrainTimeout = TimeSpan.FromMinutes(10);
+    // The drain fails only when the outbox stops shrinking: how long it takes depends on the dispatcher's rate on the server
+    // (2 M starts left about 1 M rows after 10 minutes on the local Windows server, against none on the container).
+    private static readonly TimeSpan OutboxStallTimeout = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan OutboxPollInterval = TimeSpan.FromMilliseconds(500);
+    private static readonly TimeSpan OutboxProgressInterval = TimeSpan.FromMinutes(1);
 
     public static async Task<int> RunAsync(string[] args, CancellationToken ct)
     {
@@ -70,7 +73,9 @@ internal static class SeedCommand
         var problems = DatasetInfo.Check(info, profile, await reader.CountsAsync(exact: true, ct), info.SeededAt);
         if (problems.Count > 0)
         {
-            throw new InvalidOperationException($"The seed did not make the dataset of the profile '{profile.Name}': {string.Join(" ", problems)}");
+            // A failure of the seed, not a refusal of a rule: exit code 1.
+            await Console.Error.WriteLineAsync($"The seed did not make the dataset of the profile '{profile.Name}': {string.Join(" ", problems)}");
+            return LoadProgram.Failed;
         }
 
         await DatasetFile.WriteAsync(artifacts, database, info, ct);
@@ -84,12 +89,28 @@ internal static class SeedCommand
 
     private static async Task WaitForOutboxAsync(DatasetReader reader, CancellationToken ct)
     {
-        var clock = Stopwatch.StartNew();
-        while (await reader.OutboxPendingAsync(ct) > 0)
+        var stalled = Stopwatch.StartNew();
+        var progress = Stopwatch.StartNew();
+        var lowest = long.MaxValue;
+        var atLastReport = await reader.OutboxPendingAsync(ct);
+        for (long pending; (pending = await reader.OutboxPendingAsync(ct)) > 0;)
         {
-            if (clock.Elapsed > OutboxDrainTimeout)
+            if (pending < lowest)
             {
-                throw new InvalidOperationException($"The history was not dispatched within {OutboxDrainTimeout.TotalMinutes:0} minutes.");
+                lowest = pending;
+                stalled.Restart();
+            }
+            else if (stalled.Elapsed > OutboxStallTimeout)
+            {
+                throw new InvalidOperationException(
+                    $"The history stopped draining: {pending:N0} rows have waited in the outbox for {OutboxStallTimeout.TotalMinutes:0} minutes without a row leaving.");
+            }
+
+            if (progress.Elapsed >= OutboxProgressInterval)
+            {
+                Console.WriteLine($"  outbox {pending:N0} rows ({(atLastReport - pending) / progress.Elapsed.TotalSeconds:N0} rows/s dispatched)");
+                atLastReport = pending;
+                progress.Restart();
             }
 
             await Task.Delay(OutboxPollInterval, ct);

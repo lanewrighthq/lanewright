@@ -85,6 +85,6 @@ internal sealed class Seeder(IProcessEngine engine, Population population, LoadP
             }
         });
 
-        return new DatasetInfo(profile.Name, started, atReview, atApprove, _time.GetUtcNow(), commit, Used: false);
+        return new DatasetInfo(profile.Name, started, atReview, atApprove, _time.GetUtcNow(), commit, Used: false, profile.LargeShare, Population.Layout);
     }
 }

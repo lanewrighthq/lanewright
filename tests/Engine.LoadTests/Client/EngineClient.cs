@@ -55,8 +55,10 @@ internal sealed class EngineClient : ITaskSource, IDisposable
     // The names of the members of the API's JSON bodies, as the API writes them.
     private static readonly string VariablesMember = JsonNamingPolicy.CamelCase.ConvertName(nameof(StartRequest.Variables));
     private static readonly string ReasonMember = JsonNamingPolicy.CamelCase.ConvertName(nameof(CancelRequest.Reason));
-    private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
-    private static readonly int PageSize = new ApiOptions().MaxPageSize;
+    private static readonly JsonSerializerOptions Web = ToolJson.Web;
+
+    /// <summary>The page size of every list the tool reads: the API's largest.</summary>
+    public static readonly int PageSize = new ApiOptions().MaxPageSize;
 
     private static readonly string[] ExpectedCodes = [ApiErrors.TaskClaimed, ApiErrors.TaskNotFound];
 
@@ -103,6 +105,7 @@ internal sealed class EngineClient : ITaskSource, IDisposable
         (HttpMethod.Get, InstancePath(IdParameter)),
         (HttpMethod.Post, InstancePath(IdParameter) + CancelSegment),
         (HttpMethod.Patch, InstancePath(IdParameter) + VariablesSegment),
+        (HttpMethod.Post, DeploymentEndpoints.Path),
     ];
 
     /// <summary>The failures of the run by what happened ("start 500", "complete timeout"), for the report.</summary>
@@ -114,6 +117,24 @@ internal sealed class EngineClient : ITaskSource, IDisposable
         SendAsync(
             nameof(StartAsync), HttpMethod.Post, StartPath(processKey), _tokens.Service(tenant),
             new JsonObject { [VariablesMember] = variables }, expectRefusals: false, ct);
+
+    /// <summary>Starts an instance and returns its id; <c>null</c> when the start failed.</summary>
+    public async Task<Guid?> StartForIdAsync(string tenant, string processKey, JsonObject variables, CancellationToken ct)
+    {
+        Guid? id = null;
+        var outcome = await SendAsync(
+            nameof(StartForIdAsync), HttpMethod.Post, StartPath(processKey), _tokens.Service(tenant),
+            new JsonObject { [VariablesMember] = variables }, expectRefusals: false, ct,
+            async response => id = (await response.Content.ReadFromJsonAsync<CommandResponse>(Web, ct))?.InstanceId);
+        return outcome == ActionOutcome.Ok ? id : null;
+    }
+
+    /// <summary>Deploys a document as the API's multipart form, with an admin of the tenant.</summary>
+    public Task<ActionOutcome> DeployAsync(string tenant, string fileName, string xml, CancellationToken ct)
+    {
+        var form = new MultipartFormDataContent { { new StringContent(xml, Encoding.UTF8, MediaTypeNames.Application.Xml), DeploymentEndpoints.FileField, fileName } };
+        return SendAsync(nameof(DeployAsync), HttpMethod.Post, DeploymentEndpoints.Path, _tokens.Admin(tenant), body: null, expectRefusals: false, ct, content: form);
+    }
 
     public Task<ActionOutcome> ClaimAsync(LoadUser user, Guid taskId, CancellationToken ct) =>
         SendAsync(nameof(ClaimAsync), HttpMethod.Post, TaskPath(taskId.ToString()) + ClaimSegment, _tokens.For(user), body: null, expectRefusals: true, ct);
@@ -182,7 +203,8 @@ internal sealed class EngineClient : ITaskSource, IDisposable
         JsonObject? body,
         bool expectRefusals,
         CancellationToken ct,
-        Func<HttpResponseMessage, Task>? read = null)
+        Func<HttpResponseMessage, Task>? read = null,
+        HttpContent? content = null)
     {
         var node = _nodes[(int)(Interlocked.Increment(ref _next) % _nodes.Length)];
         using var request = new HttpRequestMessage(method, node + path);
@@ -192,10 +214,7 @@ internal sealed class EngineClient : ITaskSource, IDisposable
             request.Headers.TryAddWithoutValidation(IdempotencyKey.Header, Guid.NewGuid().ToString("N"));
         }
 
-        if (body is not null)
-        {
-            request.Content = new StringContent(body.ToJsonString(), Encoding.UTF8, MediaTypeNames.Application.Json);
-        }
+        request.Content = body is null ? content : new StringContent(body.ToJsonString(), Encoding.UTF8, MediaTypeNames.Application.Json);
 
         try
         {

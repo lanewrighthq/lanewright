@@ -19,7 +19,7 @@ internal static class EnvironmentProbe
     private const string DebugBuild = "Debug";
     private const string ReleaseBuild = "Release";
 
-    /// <param name="server">Where the server runs, as the operator said: <c>docker</c> or <c>native</c>.</param>
+    /// <param name="server">Where the server runs, as the operator said: <see cref="Validity.PreparedServer"/> from <c>load.ps1</c>, or <c>native</c>.</param>
     /// <param name="topology">What the operator says the nodes are.</param>
     public static async Task<EnvironmentInfo> CollectAsync(
         DatabaseStats stats, string commit, string server, string topology, int nodes, CancellationToken ct)

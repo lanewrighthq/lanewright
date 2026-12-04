@@ -7,8 +7,9 @@ namespace Engine.LoadTests.Client;
 /// <summary>Reads and resets the metrics of the load nodes through their two loopback routes.</summary>
 internal sealed class HostMetricsClient : IDisposable
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
-    private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
+    /// <summary>How long one node may take to answer.</summary>
+    public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
+    private static readonly JsonSerializerOptions Web = ToolJson.Web;
 
     private readonly HttpClient _http = new(new SocketsHttpHandler { UseProxy = false, UseCookies = false }, disposeHandler: true) { Timeout = Timeout };
     private readonly IReadOnlyList<Uri> _hosts;

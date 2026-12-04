@@ -10,6 +10,18 @@ namespace Engine.LoadTests.Populations;
 /// </summary>
 internal static class RouteSequence
 {
+    /// <summary>
+    /// The route of the <paramref name="index"/>-th instance, counted per tenant: instance <c>index</c> belongs to tenant
+    /// <c>index % Tenants</c> (<see cref="Population.PlanFor"/>), and the route sequence's period (five) divides the tenant count, so a
+    /// sequence over the plain index gave every instance of a tenant the same route. The feed works through the users tenant by tenant,
+    /// and a run then saw minutes of one route only (no timer or job command at all in the first steps of a ramp).
+    /// </summary>
+    public static string ForInstance(long index, LoadProfile profile)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        return For(index / profile.Tenants, profile);
+    }
+
     public static string For(long index, LoadProfile profile)
     {
         var shares = SharesOf(profile);

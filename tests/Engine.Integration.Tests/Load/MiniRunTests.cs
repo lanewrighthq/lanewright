@@ -19,7 +19,6 @@ namespace Engine.Integration.Tests.Load;
 // A whole run, small: the tool against a LoadHost on the test database, in real time. Both tests read one run (it takes half a minute).
 public sealed partial class MiniRunTests(PostgresFixture fixture) : DatabaseTest(fixture)
 {
-    private const string DatasetName = "engine_load_mini";
     private const string RunId = "mini";
 
     // Warm-up longer than the timer of the timer route (PT2S), so that the window sees the steady mix.
@@ -51,62 +50,26 @@ public sealed partial class MiniRunTests(PostgresFixture fixture) : DatabaseTest
 
     private async Task<Run> ExecuteAsync()
     {
-        var key = LoadTokens.NewKeyText();
-        var profile = LoadProfile.Read(LoadProfile.Ci, ProfileArguments);
-        await using var host = LoadHost.Build(
-            [
-                .. EngineApiFactory.ToArguments(EngineApiFactory.HostSettings(Database.HostConnectionString, "api,worker")),
-                "--urls=http://127.0.0.1:0",
-                $"--{LoadTokens.KeyConfigurationKey}={key}",
-            ],
-            requireLoadDatabase: false);
-        await host.StartAsync(Ct);
-        var node = new Uri(host.Urls.First());
-
-        // The same seeder the real seed uses, so a wrong route or a missing variable in the seed fails here.
-        var seeder = new Seeder(host.Services.GetRequiredService<IProcessEngine>(), new Population(profile), profile);
-        await seeder.DeployAsync(Ct);
-        var info = await seeder.SeedAsync(parallelism: 4, "mini", progress: null, Ct);
-        await Eventually.AssertAsync(async () => await ScalarAsync<long>("SELECT count(*) FROM outbox") == 0, TimeSpan.FromSeconds(30));
+        await using var bench = await LoadBench.StartAsync(Database, ProfileArguments, Ct);
         var installed = await TryInstallStatementsAsync();
+        var console = new StringWriter();
 
-        var artifacts = Directory.CreateTempSubdirectory("load-mini-").FullName;
-        try
-        {
-            await DatasetFile.WriteAsync(artifacts, DatasetName, info, Ct);
-            var inputs = new RunInputs(
-                Database.ConnectionString, artifacts, "mini", ScenarioCatalog.Baseline, LoadProfile.Ci, ProfileArguments, [node], [node],
-                LoadTokens.FromKeyText(key), "native", "1 node, api and worker", RunId)
-            {
-                RequireLoadDatabase = false,
-                DatasetName = DatasetName,
+        var outcome = await RunOrchestrator.RunAsync(bench.Inputs(Database, ProfileArguments, RunId), console, Ct);
+        Assert.True(outcome.Directory.Length > 0, $"The run was refused before its first request: {console}");
 
-                // The nodes, the generator and the test run in one Debug process here: the lag limit of a separate Release process is for a real run.
-                SendLagLimit = TimeSpan.FromMilliseconds(100),
-            };
-            var console = new StringWriter();
-
-            var outcome = await RunOrchestrator.RunAsync(inputs, console, Ct);
-            Assert.True(outcome.Directory.Length > 0, $"The run was refused before its first request: {console}");
-
-            await host.StopAsync(Ct);
-            return new Run(
-                outcome,
-                console.ToString(),
-                await File.ReadAllTextAsync(Path.Combine(outcome.Directory, ResultFile.ResultName + ".json"), Ct),
-                await File.ReadAllTextAsync(Path.Combine(outcome.Directory, ResultFile.ReportName + ".md"), Ct),
-                key,
-                new NpgsqlConnectionStringBuilder(Database.ConnectionString).Password,
-                Database.ConnectionString,
-                installed);
-        }
-        finally
-        {
-            Directory.Delete(artifacts, recursive: true);
-        }
+        await bench.Host.StopAsync(Ct);
+        return new Run(
+            outcome,
+            console.ToString(),
+            await File.ReadAllTextAsync(Path.Combine(outcome.Directory, ResultFile.ResultName + ".json"), Ct),
+            await File.ReadAllTextAsync(Path.Combine(outcome.Directory, ResultFile.ReportName + ".md"), Ct),
+            bench.Key,
+            new NpgsqlConnectionStringBuilder(Database.ConnectionString).Password,
+            Database.ConnectionString,
+            installed);
     }
 
-    // The container of the load environment preloads the library; a plain container does not, and then the statements are not measured.
+    // The load server preloads the library; a server with default settings does not, and then the statements are not measured.
     private async Task<bool> TryInstallStatementsAsync()
     {
         try
@@ -145,7 +108,11 @@ public sealed partial class MiniRunTests(PostgresFixture fixture) : DatabaseTest
         // One span: the clock, the nodes' counters and the rate verdict cover the window, which is the driver's window and not a moment more.
         Assert.InRange(result.Window.TotalSeconds, 10 - 0.5, 10 + 1.5);
         var applied = Engine.LoadTests.Results.HostNumbers.Applied(result.Hosts);
-        Assert.InRange(applied / result.Window.TotalSeconds, 40 * RunRules.RateFloor, 40 * 1.1);
+        // The workers apply their share in batches, one per poll: each edge of a 10 s window can fall next to a batch, which is about
+        // 1 % of the commands here (and 0.02 % of a 10-minute run). The rate verdict of a real run keeps RateFloor.
+        var pollSlack = 2 * Engine.LoadTests.Workloads.Workload.RatesFor(result.Settings).ExpectedTimerJob
+            * new Engine.Runtime.Jobs.JobExecutorOptions().PollInterval.TotalSeconds / result.Window.TotalSeconds;
+        Assert.InRange(applied / result.Window.TotalSeconds, (40 * RunRules.RateFloor) - pollSlack, 40 * 1.1);
 
         // The database is divided by the commands of its own, longer, span (it waits for the statistics): more than the window's, by about the settle time.
         Assert.InRange(result.Database.Commands - applied, 1, (RunOrchestrator.StatsSettle.TotalSeconds + 1) * 40);

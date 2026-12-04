@@ -28,7 +28,12 @@ internal sealed record DbSnapshot(
     WalIoRow WalIo,
     CheckpointRow Checkpoints,
     DatabaseRow Database,
-    IReadOnlyList<TableRow> Tables);
+    IReadOnlyList<TableRow> Tables)
+{
+    /// <summary>A snapshot of nothing: the edge of a window whose statistics could not be read at all.</summary>
+    public static DbSnapshot Empty(DateTimeOffset at) =>
+        new(at, null, new WalRow(0, 0, 0), new WalIoRow(0, 0, 0, 0), new CheckpointRow(0, 0, 0, 0), new DatabaseRow(0, 0, 0, 0, 0, 0), []);
+}
 
 internal sealed record StatementDelta(string Query, long Calls, double TotalMs, double MeanMs, long Rows, double WalBytes);
 

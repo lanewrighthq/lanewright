@@ -1,4 +1,5 @@
 using System.Globalization;
+using Engine.LoadTests.Populations;
 using Engine.LoadTests.Profiles;
 using Engine.LoadTests.Results;
 
@@ -15,8 +16,24 @@ internal sealed record DatasetCounts(long Instances, long AtReview, long AtAppro
 /// The facts of a seeded dataset, kept beside the database (<c>artifacts/load/datasets/&lt;database&gt;.json</c>): a run starts only
 /// from a database that matches them (review focus 2).
 /// </summary>
+/// <param name="LargeShare">
+/// The share of instances seeded with the large payload: <c>large-state</c> needs a dataset seeded with 1, the other scenarios one
+/// seeded with the profile's share. A file written before this member existed reads as 0 and matches no profile that seeds large states.
+/// </param>
+/// <param name="PopulationLayout">
+/// The <see cref="Population.Layout"/> the dataset was seeded with. A file written before this member existed reads as 1, the layout
+/// in which stage and large state followed the tenant: the new starts of a run would not be planned like the seeded instances.
+/// </param>
 internal sealed record DatasetInfo(
-    string Profile, long Instances, long AtReview, long AtApprove, DateTimeOffset SeededAt, string Commit, bool Used)
+    string Profile,
+    long Instances,
+    long AtReview,
+    long AtApprove,
+    DateTimeOffset SeededAt,
+    string Commit,
+    bool Used,
+    double LargeShare = 0,
+    int PopulationLayout = 1)
 {
     /// <returns>One sentence per fact that differs; empty when the dataset is what the profile says and unused.</returns>
     public static IReadOnlyList<string> Check(DatasetInfo? info, LoadProfile profile, DatasetCounts counts, DateTimeOffset now)
@@ -38,6 +55,18 @@ internal sealed record DatasetInfo(
         if (info.Instances != profile.ActiveInstances)
         {
             problems.Add($"The dataset has {Number(info.Instances)} instances; the profile '{profile.Name}' asks for {Number(profile.ActiveInstances)}.");
+        }
+
+        if (info.LargeShare != profile.LargeShare)
+        {
+            problems.Add(
+                $"The dataset was seeded with a large-state share of {info.LargeShare.ToString(CultureInfo.InvariantCulture)}; the run asks for {profile.LargeShare.ToString(CultureInfo.InvariantCulture)}.");
+        }
+
+        if (info.PopulationLayout != Population.Layout)
+        {
+            problems.Add(
+                $"The dataset was seeded with population layout {info.PopulationLayout}; this tool plans layout {Population.Layout} (stage and large state no longer follow the tenant): seed the template again.");
         }
 
         if (info.Used)

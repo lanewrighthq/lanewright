@@ -10,8 +10,23 @@ namespace Engine.LoadTests.Results;
 /// </summary>
 internal static class Validity
 {
-    /// <summary>The value of <see cref="EnvironmentInfo.Server"/> for the server in Docker, where the extension must be installed (J3).</summary>
-    public const string DockerServer = "docker";
+    /// <summary>
+    /// The value of <see cref="EnvironmentInfo.Server"/> that <c>env/load.ps1</c> passes for the server it prepares: the local PostgreSQL
+    /// service with the settings of D3 checked and the extension in every load database. There a missing extension is a setup error (J3).
+    /// </summary>
+    public const string PreparedServer = "local-service";
+
+    /// <summary>
+    /// The value of <see cref="EnvironmentInfo.Server"/> of a test that runs the tool in its own process against a test server, which
+    /// may run with durability off: the K108 rule is skipped and the report says so. The command line refuses it (<c>RunCommand</c>), so
+    /// a real run never carries it.
+    /// </summary>
+    public const string ThrowAwayServer = "throw-away-test-server";
+
+    /// <summary>The settings that must be <c>on</c> in every load run (K108); <c>env/load.ps1</c> checks them before it starts one as well.</summary>
+    public static readonly string[] DurabilitySettings = ["fsync", "synchronous_commit", "full_page_writes"];
+
+    private const string On = "on";
 
     /// <returns>The problems the run had while it ran (<see cref="RunResult.Problems"/>) and those the rules find in its numbers; empty when it is valid.</returns>
     public static IReadOnlyList<string> Check(RunResult result)
@@ -31,6 +46,13 @@ internal static class Validity
             problems.Add("The nodes applied no command in the window.");
         }
 
+        // The second line behind the node check before the run: commands the database did not see were applied somewhere else.
+        if (result.Database.Commands > 0 && result.Database.RowsWrittenPerCommand == 0)
+        {
+            problems.Add(
+                $"The nodes applied {result.Database.Commands:N0} commands and the database saw no row written: the nodes are on another database.");
+        }
+
         if (ScenarioCatalog.Get(result.Scenario).MixCheck && applied > 0)
         {
             problems.AddRange(CheckMix(result.MeasuredMix));
@@ -43,7 +65,14 @@ internal static class Validity
                 $"The active instances moved from {result.ActiveBefore:N0} to {result.ActiveAfter:N0} ({drift:P0}; the limit is {RunRules.PopulationDrift:P0}): the workload is not stationary.");
         }
 
-        if (result.Environment.Server == DockerServer && result.Database.Statements is null)
+        // K108: a number measured with one of these off is a false number, however the run was started.
+        var durabilityChecked = result.Environment.Server != ThrowAwayServer;
+        foreach (var setting in DurabilitySettings.Where(setting => durabilityChecked && result.Environment.PostgresSettings.GetValueOrDefault(setting) != On))
+        {
+            problems.Add($"The server ran with {setting} = '{result.Environment.PostgresSettings.GetValueOrDefault(setting) ?? "unknown"}'; a load run needs it on (K108).");
+        }
+
+        if (result.Environment.Server == PreparedServer && result.Database.Statements is null)
         {
             problems.Add("pg_stat_statements is not installed in this database.");
         }

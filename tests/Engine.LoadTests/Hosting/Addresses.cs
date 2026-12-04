@@ -14,6 +14,7 @@ internal static class Addresses
         var start = url.IndexOf("://", StringComparison.Ordinal);
         var authority = start < 0 ? url : url[(start + 3)..];
         authority = authority.Split('/')[0];
+        authority = authority[(authority.LastIndexOf('@') + 1)..];
         return authority.StartsWith('[')
             ? authority[..(authority.IndexOf(']', StringComparison.Ordinal) + 1)]
             : authority.Split(':')[0];

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Engine.LoadTests.Client;
 using Engine.LoadTests.Database;
 using Engine.LoadTests.Driving;
@@ -16,7 +17,7 @@ namespace Engine.LoadTests.Running;
 /// <summary>What a run is asked to do and against what.</summary>
 /// <param name="ProfileName">Empty: the profile the dataset was seeded for.</param>
 /// <param name="ApiNodes">Where the requests go; <paramref name="HostNodes"/> are all the nodes, whose metrics are read.</param>
-/// <param name="Server">Where PostgreSQL runs, as the operator says: <c>docker</c> or <c>native</c>.</param>
+/// <param name="Server">Where PostgreSQL runs, as the operator says: <see cref="Validity.PreparedServer"/> from <c>load.ps1</c>, or <c>native</c>.</param>
 internal sealed record RunInputs(
     string ConnectionString,
     string ArtifactsDirectory,
@@ -52,8 +53,11 @@ internal sealed record RunOutcome(int ExitCode, IReadOnlyList<RunResult> Results
 /// validity, verdicts, the result and the report. A run that is refused sends no request. A run that is cancelled still writes what it has,
 /// as an invalid result.
 /// </summary>
-internal static class RunOrchestrator
+internal static partial class RunOrchestrator
 {
+    // A folder name: letters, digits, '-' and '_', no separator, no dot (so no "..").
+    private const string RunIdText = "^[A-Za-z0-9][A-Za-z0-9_-]{0,79}\\z";
+
     /// <summary>
     /// How long to wait after the window before the second read of the statistics views: a backend flushes its counters to the shared
     /// statistics about once a second, and the last second of the window must be in them.
@@ -65,12 +69,18 @@ internal static class RunOrchestrator
 
     private const string RunIdFormat = "yyyyMMdd-HHmmss";
     private const string StepSuffix = "-step-";
-    private static readonly TimeSpan CollectTimeout = TimeSpan.FromSeconds(60);
+
+    /// <summary>
+    /// The most the end of a window may take: the settle, the statistics snapshot and the exact count (each up to the tool's command
+    /// timeout, which a long run on the 2 M dataset needs), and two reads of every node's metrics.
+    /// </summary>
+    public static readonly TimeSpan CollectTimeout = StatsSettle + (2 * StatsDataSource.CommandTimeout) + (2 * HostMetricsClient.Timeout);
 
     public static async Task<RunOutcome> RunAsync(RunInputs inputs, TextWriter output, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(inputs);
         ArgumentNullException.ThrowIfNull(output);
+        RequireRunId(inputs.RunId);
 
         if (inputs.RequireLoadDatabase)
         {
@@ -103,10 +113,24 @@ internal static class RunOrchestrator
         }
 
         using var hostMetrics = new HostMetricsClient(inputs.HostNodes);
-        if (await UnreachableAsync(hostMetrics, ct) is { } unreachable)
+        var (nodes, unreachable) = await ReadNodesAsync(hostMetrics, ct);
+        if (unreachable is not null)
         {
             output.WriteLine($"Refused: {unreachable}");
             return new RunOutcome(LoadProgram.Refused, [], string.Empty);
+        }
+
+        var nodeProblems = NodeCheck.Problems(nodes, new NpgsqlConnectionStringBuilder(inputs.ConnectionString).Database!, scenario);
+        if (nodeProblems.Count > 0)
+        {
+            output.WriteLine("Refused: the nodes are not what the run measures.");
+            nodeProblems.ToList().ForEach(output.WriteLine);
+            return new RunOutcome(LoadProgram.Refused, [], string.Empty);
+        }
+
+        if (scenario.Name == ScenarioCatalog.Deploy)
+        {
+            return await DeployAsync(inputs, profile, datasetName, info!, output, ct);
         }
 
         var steps = profile.RateSteps.Count == 0 ? [1.0] : profile.RateSteps;
@@ -122,7 +146,7 @@ internal static class RunOrchestrator
         // The dataset is spent from the first request on, whatever happens after.
         await DatasetFile.WriteAsync(inputs.ArtifactsDirectory, datasetName, info! with { Used = true }, ct);
 
-        var directory = Path.Combine(inputs.ArtifactsDirectory, inputs.RunId ?? $"{DateTime.UtcNow.ToString(RunIdFormat, CultureInfo.InvariantCulture)}-{scenario.Name}");
+        var directory = RunDirectory(inputs, scenario.Name);
         var environment = await EnvironmentProbe.CollectAsync(stats, inputs.Commit, inputs.Server, inputs.Topology, inputs.HostNodes.Count, ct);
         var population = new Population(profile);
         var settle = profile.WarmUp / StepSettleDivisor;
@@ -146,6 +170,13 @@ internal static class RunOrchestrator
             await ResultFile.WriteAsync(directory, result, MarkdownReport.Write(result), suffix, CancellationToken.None);
             Summarize(output, result);
             worst = Math.Max(worst, ExitCodeOf(result));
+        }
+
+        // A ramp cancelled between two steps has only valid steps, and is still not the ramp it was asked to be.
+        if (results.Count < steps.Count)
+        {
+            output.WriteLine($"The run was cancelled after {results.Count} of {steps.Count} steps.");
+            worst = LoadProgram.Refused;
         }
 
         output.WriteLine($"Result files are in {directory}");
@@ -185,16 +216,16 @@ internal static class RunOrchestrator
         }
     }
 
-    private static async Task<string?> UnreachableAsync(HostMetricsClient hosts, CancellationToken ct)
+    // The nodes' first read: what they run with, or why they could not be read.
+    private static async Task<(IReadOnlyList<MetricsSnapshot> Nodes, string? Unreachable)> ReadNodesAsync(HostMetricsClient hosts, CancellationToken ct)
     {
         try
         {
-            await hosts.SnapshotsAsync(ct);
-            return null;
+            return (await hosts.SnapshotsAsync(ct), null);
         }
         catch (Exception failure) when (failure is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
         {
-            return $"a node did not answer its metrics route ({failure.GetType().Name}); start the nodes first (load.ps1 host).";
+            return ([], $"a node did not answer its metrics route ({failure.GetType().Name}); start the nodes first (load.ps1 host).");
         }
     }
 
@@ -211,6 +242,12 @@ internal static class RunOrchestrator
         public long ActiveBefore { get; set; }
 
         public Stopwatch? Clock { get; set; }
+
+        /// <summary>The window as the clock saw it when the schedule's window ended; <c>null</c> when the observer did not get there.</summary>
+        public TimeSpan? WindowLength { get; set; }
+
+        /// <summary>The nodes' counters at that moment: rate and mix are over the span from the reset to here.</summary>
+        public IReadOnlyList<MetricsSnapshot>? HostsAtEnd { get; set; }
 
         public bool Cancelled { get; set; }
 
@@ -241,7 +278,8 @@ internal static class RunOrchestrator
         using var driverDone = CancellationTokenSource.CreateLinkedTokenSource(ct);
 
         var driver = OpenLoopDriver.RunWithLagAsync(plans, settings, ct);
-        var observer = ObserveWindowAsync(window.WarmUp, profile.TimelineInterval, state, hostMetrics, stats, reader, driverDone.Token, ct);
+        var observer = ObserveWindowAsync(
+            window.WarmUp, window.Duration, profile.TimelineInterval, profile.ExactDatasetCounts, state, hostMetrics, stats, reader, driverDone.Token, ct);
         var driven = await driver;
         await driverDone.CancelAsync();
         await observer;
@@ -259,24 +297,25 @@ internal static class RunOrchestrator
             problems.Add(state.Problem);
         }
 
-        // The clock stops where the nodes' counters are read: rate and mix are over exactly this span.
-        var windowLength = state.Clock?.Elapsed ?? TimeSpan.Zero;
-        IReadOnlyList<MetricsSnapshot> hosts = [];
-        try
-        {
-            hosts = await hostMetrics.SnapshotsAsync(collect.Token);
-        }
-        catch (Exception failure) when (failure is HttpRequestException or TaskCanceledException)
-        {
-            problems.Add($"A node's metrics could not be read at the end of the window ({failure.GetType().Name}).");
-        }
+        // The clock stops where the nodes' counters are read: rate and mix are over exactly this span. The observer read them when the
+        // schedule's window ended; only when it did not get there (a cancelled run) are they read now, after the drain.
+        // Every read from here on may fail (a node that died, a statistics read past its time): the failure is a problem of the result,
+        // which is still written, as invalid, with the client's numbers.
+        var windowLength = state.WindowLength ?? state.Clock?.Elapsed ?? TimeSpan.Zero;
+        var hosts = state.HostsAtEnd ?? await ReadAtEndAsync(hostMetrics.SnapshotsAsync, NodesRead, problems, collect.Token) ?? [];
 
         // The statistics views lag by up to a second: the second database snapshot waits for them, and the nodes' counters read next to it
         // say how many commands the database saw between its two snapshots (the workers go on for the settle time).
         await Task.Delay(StatsSettle, collect.Token);
-        var after = await stats.SnapshotAsync(collect.Token);
-        var hostsAtDbAfter = await hostMetrics.SnapshotsAsync(collect.Token);
-        var activeAfter = await reader.ActiveInstancesAsync(collect.Token);
+        var after = await ReadAtEndAsync(stats.SnapshotAsync, DatabaseRead, problems, collect.Token);
+        var hostsAtDbAfter = await ReadAtEndAsync(hostMetrics.SnapshotsAsync, NodesRead, problems, collect.Token) ?? [];
+        var before = state.Before ?? after ?? DbSnapshot.Empty(DateTimeOffset.UtcNow);
+        var delta = DatabaseStats.Diff(before, after ?? before, CommandsBetween(state.HostsAtDbBefore, hostsAtDbAfter));
+
+        // Without an exact count, the estimate at the start plus the instances the database saw start and end since then.
+        var activeAfter = profile.ExactDatasetCounts
+            ? await ReadAtEndAsync<long?>(async token => await reader.ActiveInstancesAsync(exact: true, token), CountRead, problems, collect.Token) ?? state.ActiveBefore
+            : state.ActiveBefore + delta.Tables.Where(table => table.Name == StatSql.ProcessInstanceTable).Sum(table => table.Inserts - table.Deletes);
         var applied = HostNumbers.AppliedByCommand(hosts);
         var result = new RunResult(
             RunResult.CurrentSchemaVersion,
@@ -291,7 +330,7 @@ internal static class RunOrchestrator
             driven.Actions,
             hosts,
             HostNumbers.MixOf(applied),
-            DatabaseStats.Diff(state.Before ?? after, after, CommandsBetween(state.HostsAtDbBefore, hostsAtDbAfter)),
+            delta,
             state.ActiveBefore,
             activeAfter,
             problems,
@@ -310,10 +349,64 @@ internal static class RunOrchestrator
         return result with { Problems = all, Verdicts = all.Count == 0 ? Verdicts.Spec(result) : [] };
     }
 
-    // Waits out the warm-up, then resets the nodes, takes the first snapshot and samples the timeline until the driver is done.
+    private const string NodesRead = "A node's metrics";
+    private const string DatabaseRead = "The database statistics";
+    private const string CountRead = "The count of the active instances";
+
+    // One read at the end of a window: a node or the database that does not answer in time becomes a problem, not the end of the run.
+    // The token is the end's own (not the run's), so a cancellation here is a timeout.
+    private static async Task<T?> ReadAtEndAsync<T>(Func<CancellationToken, Task<T>> read, string what, List<string> problems, CancellationToken collect)
+    {
+        try
+        {
+            return await read(collect);
+        }
+        catch (Exception failure) when (IsReadFailure(failure))
+        {
+            problems.Add($"{what} could not be read at the end of the window ({failure.GetType().Name}).");
+            return default;
+        }
+    }
+
+    // A node or the database did not answer, refused, or took longer than its timeout (HttpClient's timeout is a TaskCanceledException).
+    private static bool IsReadFailure(Exception failure) => failure is HttpRequestException or NpgsqlException or OperationCanceledException;
+
+    /// <exception cref="ArgumentException">The run id is not a plain folder name: it becomes a folder under the artifacts directory.</exception>
+    public static void RequireRunId(string? runId)
+    {
+        if (runId is not null && !RunIdPattern().IsMatch(runId))
+        {
+            throw new ArgumentException($"A run id matches {RunIdText}: it names a folder under the artifacts directory, and nothing outside it.");
+        }
+    }
+
+    [GeneratedRegex(RunIdText, RegexOptions.CultureInvariant)]
+    private static partial Regex RunIdPattern();
+
+    private static string RunDirectory(RunInputs inputs, string scenario) =>
+        Path.Combine(inputs.ArtifactsDirectory, inputs.RunId ?? $"{DateTime.UtcNow.ToString(RunIdFormat, CultureInfo.InvariantCulture)}-{scenario}");
+
+    // The deploy scenario has no open-loop window: it deploys and starts one call at a time (DeployRunner) and writes its own file.
+    private static async Task<RunOutcome> DeployAsync(
+        RunInputs inputs, LoadProfile profile, string datasetName, DatasetInfo info, TextWriter output, CancellationToken ct)
+    {
+        await DatasetFile.WriteAsync(inputs.ArtifactsDirectory, datasetName, info with { Used = true }, ct);
+        var population = new Population(profile);
+        var tokens = new TokenBook(population, inputs.Tokens, profile.Duration);
+        using var client = new EngineClient(inputs.ApiNodes, tokens, profile.HttpConnections, idempotencyKeys: false);
+        var directory = RunDirectory(inputs, ScenarioCatalog.Deploy);
+        var result = await DeployRunner.RunAsync(client, population, directory, output, ct);
+        return new RunOutcome(result.Failures == 0 ? LoadProgram.Done : LoadProgram.Failed, [], directory);
+    }
+
+    // Waits out the warm-up, then resets the nodes, takes the first snapshot and samples the timeline until the schedule's window ends,
+    // where it reads the nodes' counters once more. Both reads sit at the same distance from the schedule's edges: the calls in flight at
+    // the reset (due in the warm-up) and those in flight at the end (due in the window, ending in the drain) balance out.
     private static async Task ObserveWindowAsync(
         TimeSpan warmUp,
+        TimeSpan duration,
         TimeSpan interval,
+        bool exactCounts,
         WindowState state,
         HostMetricsClient hostMetrics,
         DatabaseStats stats,
@@ -329,13 +422,18 @@ internal static class RunOrchestrator
             // The nodes' counters start at the reset: so does the clock. The database snapshot and the nodes' counters next to it are
             // the other edge of the same span, and the active count is not part of any of them.
             state.Clock = Stopwatch.StartNew();
+            using var windowEnd = CancellationTokenSource.CreateLinkedTokenSource(driverDone);
+            windowEnd.CancelAfter(duration);
+
+            // The database first and the nodes after it, at both edges: the commands the database is divided by then cover a span that
+            // starts and ends a node read after the database's, and neither edge biases the numbers per command.
             state.Before = await stats.SnapshotAsync(ct);
             state.HostsAtDbBefore = await hostMetrics.SnapshotsAsync(ct);
-            state.ActiveBefore = await reader.ActiveInstancesAsync(ct);
+            state.ActiveBefore = await reader.ActiveInstancesAsync(exactCounts, ct);
 
             using var timer = new PeriodicTimer(interval);
             DbSample? first = null;
-            while (await timer.WaitForNextTickAsync(driverDone))
+            while (await NextTickAsync(timer, windowEnd.Token))
             {
                 var hosts = await hostMetrics.SnapshotsAsync(ct);
                 var sample = await stats.SampleAsync(ct);
@@ -350,6 +448,18 @@ internal static class RunOrchestrator
                     sample.DeadRows,
                     sample.SessionsWaiting));
             }
+
+            state.WindowLength = state.Clock.Elapsed;
+            try
+            {
+                state.HostsAtEnd = await hostMetrics.SnapshotsAsync(ct);
+            }
+            catch (Exception failure) when (IsReadFailure(failure) && !ct.IsCancellationRequested)
+            {
+                // After the driver is done a timeout would otherwise read as the window's end: the counters would then be read after the
+                // drain, against the earlier window length.
+                state.Problem = $"{NodesRead} could not be read at the end of the window ({failure.GetType().Name}).";
+            }
         }
         catch (OperationCanceledException) when (driverDone.IsCancellationRequested && !ct.IsCancellationRequested)
         {
@@ -359,9 +469,23 @@ internal static class RunOrchestrator
         {
             state.Cancelled = true;
         }
-        catch (Exception failure) when (failure is HttpRequestException or NpgsqlException)
+        catch (Exception failure) when (IsReadFailure(failure))
         {
+            // Not the run's cancellation nor the window's end (both are caught above): a node or the database did not answer in time.
             state.Problem = $"The window could not be observed ({failure.GetType().Name}): a node or the database stopped answering.";
+        }
+    }
+
+    // False when the window ended (its own end or the driver's), instead of an exception.
+    private static async Task<bool> NextTickAsync(PeriodicTimer timer, CancellationToken windowEnd)
+    {
+        try
+        {
+            return await timer.WaitForNextTickAsync(windowEnd);
+        }
+        catch (OperationCanceledException) when (windowEnd.IsCancellationRequested)
+        {
+            return false;
         }
     }
 }

@@ -1,5 +1,6 @@
 using Engine.Api.Auth;
 using Engine.Host;
+using Engine.LoadTests.Profiles;
 using Engine.Runtime.Hosting;
 
 namespace Engine.LoadTests.Hosting;
@@ -22,7 +23,7 @@ internal static class SettingKeys
     public const string OtlpEndpoint = $"{TelemetryOptions.Section}:{nameof(TelemetryOptions.OtlpEndpoint)}";
 
     // The load host's own keys.
-    public const string TraceSampleRatio = "Load:TraceSampleRatio";
+    public const string TraceSampleRatio = $"{LoadProfile.Section}:TraceSampleRatio";
 
     // Framework keys.
     public const string Urls = "urls";

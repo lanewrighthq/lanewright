@@ -1,11 +1,14 @@
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using Engine.LoadTests.Processes;
+using Engine.LoadTests.Profiles;
 using Engine.Runtime.Jobs;
 using Microsoft.Extensions.Options;
 
 namespace Engine.LoadTests.Hosting;
 
-/// <summary>How the service tasks of the load host behave.</summary>
+/// <summary>How the service tasks of the load host behave. A name in JSON, whatever the options of the host or the reader (NodeInfo).</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<LoadHandlerMode>))]
 internal enum LoadHandlerMode
 {
     /// <summary>Answers at once.</summary>
@@ -26,7 +29,7 @@ internal enum LoadHandlerMode
 
 internal sealed class LoadHandlerOptions
 {
-    public const string Section = "Load:Handler";
+    public const string Section = $"{LoadProfile.Section}:Handler";
 
     public LoadHandlerMode Mode { get; set; } = LoadHandlerMode.Noop;
 

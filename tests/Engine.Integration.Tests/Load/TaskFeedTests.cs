@@ -53,6 +53,31 @@ public sealed class TaskFeedTests
     }
 
     [Fact]
+    public async Task A_task_the_full_queue_has_no_room_for_is_offered_again_once_there_is_room()
+    {
+        // A page that holds two tasks more than the queue: the two do not fit and must not count as handed out.
+        var pageSize = new Engine.Api.ApiOptions().MaxPageSize;
+        var tasks = Enumerable.Range(0, pageSize + 2).Select(_ => Open(Guid.NewGuid())).ToList();
+        var (feed, _) = NewFeed(new RepeatingSource(tasks, []), capacity: pageSize);
+
+        await feed.PollAssignedAsync(Ct);
+        var taken = new List<Guid>();
+        while (feed.TryTakeAssigned(out var item))
+        {
+            taken.Add(item.TaskId);
+        }
+
+        await feed.PollAssignedAsync(Ct);
+        while (feed.TryTakeAssigned(out var item))
+        {
+            taken.Add(item.TaskId);
+        }
+
+        Assert.Equal(pageSize, taken.Take(pageSize).Distinct().Count());
+        Assert.Equal(tasks.Select(task => task.Id).Order(), taken.Order());
+    }
+
+    [Fact]
     public async Task A_claimed_task_of_a_group_list_is_not_handed_to_a_member()
     {
         var open = Open(Guid.NewGuid());

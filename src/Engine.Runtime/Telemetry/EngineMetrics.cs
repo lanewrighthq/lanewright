@@ -21,6 +21,7 @@ internal sealed class EngineMetrics
     private readonly Histogram<double> _jobDelay;
     private readonly Counter<long> _jobsFailed;
     private readonly Counter<long> _dispatched;
+    private readonly UpDownCounter<long> _abandoned;
     private volatile OutboxBacklog? _backlog;
 
     public EngineMetrics(IMeterFactory meterFactory)
@@ -36,6 +37,8 @@ internal sealed class EngineMetrics
         _jobDelay = Meter.CreateHistogram<double>("engine.job.delay", "s", "How long after it was due a job was taken.");
         _jobsFailed = Meter.CreateCounter<long>("engine.jobs.failed", description: "Failed handler attempts.");
         _dispatched = Meter.CreateCounter<long>("engine.outbox.dispatched", description: "History events written.");
+        _abandoned = Meter.CreateUpDownCounter<long>(
+            "engine.jobs.abandoned", description: "Handlers that ignored their timeout and still run after their attempt failed.");
         Meter.CreateObservableGauge(
             "engine.outbox.backlog",
             () => _backlog is { } backlog ? [new Measurement<long>(backlog.Rows)] : Array.Empty<Measurement<long>>(),
@@ -106,6 +109,12 @@ internal sealed class EngineMetrics
     internal void HandlerAttemptFailed(bool final) => _jobsFailed.Add(1, new KeyValuePair<string, object?>("final", final));
 
     internal void HistoryDispatched(int events) => _dispatched.Add(events);
+
+    /// <summary>A handler outlived its timeout and was left running (+1); <see cref="AbandonedHandlerEnded"/> takes it back.</summary>
+    internal void HandlerAbandoned() => _abandoned.Add(1);
+
+    /// <summary>An abandoned handler ended after all (−1).</summary>
+    internal void AbandonedHandlerEnded() => _abandoned.Add(-1);
 
     internal void BacklogMeasured(OutboxBacklog backlog) => _backlog = backlog;
 }

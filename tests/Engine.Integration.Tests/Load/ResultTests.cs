@@ -52,7 +52,7 @@ public sealed class ResultTests
         Assert.Contains("missing", Assert.Single(Validity.Check(valid with { Hosts = [] })), StringComparison.OrdinalIgnoreCase);
         Assert.Contains("cancelled", Assert.Single(Validity.Check(valid with { Problems = ["The run was cancelled before its window ended."] })), StringComparison.OrdinalIgnoreCase);
         Assert.Contains("pg_stat_statements", Assert.Single(Validity.Check(valid with { Database = valid.Database with { Statements = null } })), StringComparison.Ordinal);
-        // Not on a native server: the extension is then the operator's business (J3).
+        // Not on a server the script did not prepare: the extension is then the operator's business (J3).
         Assert.Empty(Validity.Check(valid with
         {
             Database = valid.Database with { Statements = null },
@@ -64,6 +64,24 @@ public sealed class ResultTests
         Assert.Single(stored.Problems);
         Assert.Single(Validity.Check(stored));
         Assert.Contains("abandoned", Assert.Single(Validity.Check(valid with { Client = [action with { Abandoned = 2 }] })), StringComparison.OrdinalIgnoreCase);
+        // K108 holds for a run started without the script, and for a stored result checked again.
+        Assert.Contains("fsync", Assert.Single(Validity.Check(valid with
+        {
+            Environment = valid.Environment with { PostgresSettings = new Dictionary<string, string>(valid.Environment.PostgresSettings) { ["fsync"] = "off" } },
+        })), StringComparison.Ordinal);
+        // Only a test in the tool's own process may say its server is a throw-away one; the report says the rule was skipped.
+        var throwAway = valid with
+        {
+            Environment = valid.Environment with
+            {
+                Server = Validity.ThrowAwayServer,
+                PostgresSettings = Validity.DurabilitySettings.ToDictionary(setting => setting, _ => "off"),
+            },
+        };
+        Assert.Empty(Validity.Check(throwAway));
+        Assert.Contains("not checked", MarkdownReport.Write(throwAway), StringComparison.Ordinal);
+        Assert.Equal(3, Validity.Check(throwAway with { Environment = throwAway.Environment with { Server = "native" } }).Count);
+        Assert.Contains("another database", Assert.Single(Validity.Check(valid with { Database = valid.Database with { RowsWrittenPerCommand = 0 } })), StringComparison.Ordinal);
     }
 
     [Fact]

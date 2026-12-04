@@ -22,7 +22,7 @@ internal static class LoadProgram
     private const string CheckVerb = "check";
 
     private const string Usage =
-        $"Usage: Engine.LoadTests <{HostVerb}|{SeedVerb}|{RunVerb} <scenario>|{CheckVerb}|{TokenVerb}|{BudgetVerb} check|{BudgetVerb} project|{DatasetVerb} clone> [--Section:Key=Value ...]";
+        $"Usage: Engine.LoadTests <{HostVerb}|{SeedVerb}|{RunVerb} <scenario>|{CheckVerb}|{TokenVerb}|{BudgetVerb} check|{BudgetVerb} seed|{BudgetVerb} project|{DatasetVerb} clone> [--Section:Key=Value ...]";
 
     // Not the name Program: the integration tests see the host's public Program type as well.
     internal static async Task<int> Main(string[] args)
@@ -44,7 +44,7 @@ internal static class LoadProgram
             await Console.Error.WriteLineAsync("Cancelled.");
             return Failed;
         }
-        catch (Exception failure) when (failure is InvalidOperationException or ArgumentException)
+        catch (Exception failure) when (failure is (InvalidOperationException and not ObjectDisposedException) or ArgumentException)
         {
             // A rule of the tool or a bad argument: the message names the rule and holds no secret.
             await Console.Error.WriteLineAsync(failure.Message);

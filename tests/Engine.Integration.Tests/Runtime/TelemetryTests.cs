@@ -147,6 +147,32 @@ public class TelemetryTests(PostgresFixture fixture)
         Assert.Equal(1, recorder.Sum("engine.incidents.raised", ("code", "JobFailed")));
     }
 
+    [Fact]
+    public async Task An_abandoned_handler_is_counted_until_it_ends()
+    {
+        await using var h = await HarnessAsync(Processes.ServiceThenTask(retries: 3));
+        await h.StartAsync(vars: new() { ["to"] = "ali" });
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var stuck = new TaskCompletionSource<JsonObject?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        h.Handler.Behavior = (_, _) =>
+        {
+            entered.SetResult();
+            return stuck.Task;                                     // never looks at its token
+        };
+        using var recorder = Record(h);
+
+        var run = h.Jobs.RunOnceAsync(Ct);
+        await entered.Task.WaitAsync(Ct);
+        h.Time.Advance(TimeSpan.FromSeconds(30));
+        await run.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+
+        Assert.Equal(1, recorder.Sum("engine.jobs.abandoned"));
+
+        stuck.SetResult(null);
+        await Eventually.AssertAsync(() => Task.FromResult(recorder.Sum("engine.jobs.abandoned") == 0));
+        Assert.Equal(2, recorder.Of("engine.jobs.abandoned").Count);
+    }
+
     // A command that was never stored raised no incident.
     [Fact]
     public async Task Incidents_of_a_command_that_was_not_stored_are_not_counted()

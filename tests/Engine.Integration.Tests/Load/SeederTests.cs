@@ -84,7 +84,10 @@ public sealed class SeederTests : DatabaseTest
     {
         var (_, profile) = await SeedAsync();
 
-        var large = (long)Math.Round(Instances * profile.LargeShare);
+        // The share itself is PopulationTests'; here the stored states are what the plans say.
+        var population = new Population(profile);
+        var large = Enumerable.Range(0, Instances).LongCount(index => population.PlanFor(index).Large);
+        Assert.True(large > 0);
         // The stored size (after any compression), not the text size: an incompressible payload stays as large as it is (J1).
         Assert.Equal(large, await ScalarAsync<long>(
             "SELECT count(*) FROM process_instance WHERE pg_column_size(state) > @size", new { size = profile.LargePayloadBytes * 0.9 }));
@@ -108,6 +111,14 @@ public sealed class SeederTests : DatabaseTest
             info with { Profile = LoadProfile.Full }, profile, counts, info.SeededAt)), StringComparison.OrdinalIgnoreCase);
         Assert.Contains("used", Assert.Single(DatasetInfo.Check(
             info with { Used = true }, profile, counts, info.SeededAt)), StringComparison.OrdinalIgnoreCase);
+        // A dataset of the earlier layout (stage and large state by tenant) is not what the new starts of a run are planned like.
+        Assert.Equal(Population.Layout, info.PopulationLayout);
+        Assert.Contains("layout", Assert.Single(DatasetInfo.Check(
+            info with { PopulationLayout = 1 }, profile, counts, info.SeededAt)), StringComparison.Ordinal);
+        // The dataset keeps its large-state share, so that large-state cannot run on a dataset seeded with the profile's share.
+        Assert.Equal(profile.LargeShare, info.LargeShare);
+        Assert.Contains("large-state", Assert.Single(DatasetInfo.Check(
+            info, ScenarioCatalog.Apply(ScenarioCatalog.LargeState, profile), counts, info.SeededAt)), StringComparison.Ordinal);
         Assert.Contains("instances", Assert.Single(DatasetInfo.Check(
             info, profile, counts with { Instances = counts.Instances - 1 }, info.SeededAt)), StringComparison.OrdinalIgnoreCase);
         Assert.Contains("age", Assert.Single(DatasetInfo.Check(

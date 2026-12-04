@@ -24,7 +24,7 @@ public sealed class PopulationTests
     private static LoadProfile Ci => LoadProfile.Read(LoadProfile.Ci);
 
     [Fact]
-    public void Plans_are_deterministic_and_hit_the_shares_exactly()
+    public void Plans_are_deterministic_and_hit_the_shares_exactly_over_the_dataset()
     {
         var profile = Ci;
         var population = new Population(profile);
@@ -38,6 +38,44 @@ public sealed class PopulationTests
         Assert.Equal(population.PlanFor(12_345), population.PlanFor(12_345));
         Assert.All(plans, plan => Assert.Contains(plan.Group, plan.Owner.Groups));
         Assert.All(plans, plan => Assert.Contains(plan.Owner, population.MembersOf(plan.Owner.Tenant, plan.Group)));
+    }
+
+    [Theory]
+    [InlineData(LoadProfile.Ci)]
+    [InlineData(LoadProfile.Full)]
+    public void Every_tenant_has_both_stages_and_the_large_share_at_each_stage(string name)
+    {
+        // The feed works through the users tenant by tenant: a stage or a size that follows the tenant gives a run minutes of one kind.
+        var profile = LoadProfile.Read(name);
+        var population = new Population(profile);
+        var cells = new Dictionary<(string Tenant, bool AtApprove), (long Count, long Large)>();
+        for (long index = 0; index < profile.ActiveInstances; index++)
+        {
+            var plan = population.PlanFor(index);
+            var cell = cells.GetValueOrDefault((plan.Owner.Tenant, plan.AtApprove));
+            cells[(plan.Owner.Tenant, plan.AtApprove)] = (cell.Count + 1, cell.Large + (plan.Large ? 1 : 0));
+        }
+
+        var perTenant = profile.ActiveInstances / profile.Tenants;
+        Assert.Equal(profile.Tenants * 2, cells.Count);
+        Assert.All(cells, cell =>
+        {
+            Assert.Equal(perTenant / 2, cell.Value.Count);
+            Assert.Equal((long)Math.Round(cell.Value.Count * profile.LargeShare), cell.Value.Large);
+        });
+    }
+
+    [Fact]
+    public void Every_owner_has_both_stages_and_large_states_move_from_owner_to_owner()
+    {
+        var profile = Ci;
+        var population = new Population(profile);
+        var plans = Enumerable.Range(0, profile.ActiveInstances).Select(i => population.PlanFor(i)).ToList();
+
+        Assert.All(plans.GroupBy(plan => plan.Owner), owner => Assert.Equal(2, owner.Select(plan => plan.AtApprove).Distinct().Count()));
+        Assert.All(plans.GroupBy(plan => plan.Owner), owner => Assert.Contains(owner, plan => plan.Large));
+        Assert.All(plans.GroupBy(plan => plan.Owner), owner => Assert.Contains(owner, plan => !plan.Large));
+        Assert.All(plans.GroupBy(plan => (plan.Owner, plan.Group)), owner => Assert.Equal(2, owner.Select(plan => plan.AtApprove).Distinct().Count()));
     }
 
     [Fact]

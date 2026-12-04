@@ -54,7 +54,7 @@ internal static class ResultSamples
             profile.Name,
             Commit,
             DateTimeOffset.UnixEpoch.AddYears(56),
-            new EnvironmentInfo("Test CPU", 8, 16L << 30, "Test OS", "18.7", new Dictionary<string, string> { ["fsync"] = "on" }, "docker", 1, "api,worker", "Release", Commit),
+            new EnvironmentInfo("Test CPU", 8, 16L << 30, "Test OS", "18.7", Validity.DurabilitySettings.ToDictionary(setting => setting, _ => "on"), Validity.PreparedServer, 1, "api,worker", "Release", Commit),
             profile,
             TimeSpan.FromMicroseconds(300),
             [action],

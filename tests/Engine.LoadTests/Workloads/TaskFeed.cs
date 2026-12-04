@@ -1,5 +1,4 @@
 using System.Threading.Channels;
-using Engine.Api;
 using Engine.LoadTests.Client;
 using Engine.LoadTests.Driving;
 using Engine.LoadTests.Populations;
@@ -20,7 +19,8 @@ internal sealed record FeedItem(LoadUser User, Guid TaskId, Guid InstanceId, Fee
 internal sealed record FeedCounters(long EndedReadsAsked, long EndedReadsFallback);
 
 /// <summary>An instance, for a read.</summary>
-internal readonly record struct InstanceRef(string Tenant, Guid Id);
+/// <remarks>A class, so that a slot of the feed's rings is one reference, written and read whole without a lock.</remarks>
+internal sealed record InstanceRef(string Tenant, Guid Id);
 
 /// <summary>
 /// Where the actions get their tasks: the API's own lists, read as a client would. One cursor per user and one per (tenant, group)
@@ -45,7 +45,7 @@ internal sealed class TaskFeed
     private readonly string?[] _userCursors;
     private readonly string?[] _groupCursors;
     private readonly (string Tenant, string Group)[] _groupKeys;
-    private static readonly int PageSize = new ApiOptions().MaxPageSize;
+    private static readonly int PageSize = EngineClient.PageSize;
 
     private readonly InstanceRing _recent = new(RingSize);
     private readonly InstanceRing _ended = new(RingSize);
@@ -64,7 +64,8 @@ internal sealed class TaskFeed
         _client = client;
         _population = population;
         _handed = new HandedSet(capacity * HandedGenerationsOfCapacity);
-        var options = new BoundedChannelOptions(capacity) { FullMode = BoundedChannelFullMode.DropWrite, SingleReader = false, SingleWriter = false };
+        // Wait, not DropWrite: a full queue refuses the write (TryWrite is false) instead of dropping it unseen, and the task is forgotten.
+        var options = new BoundedChannelOptions(capacity) { FullMode = BoundedChannelFullMode.Wait, SingleReader = false, SingleWriter = false };
         _assigned = Channel.CreateBounded<FeedItem>(options);
         _group = Channel.CreateBounded<FeedItem>(options);
         _groupKeys = [.. population.Tenants.SelectMany(tenant => population.GroupNames.Select(group => (tenant, group)))];
@@ -102,7 +103,7 @@ internal sealed class TaskFeed
         foreach (var task in page.Tasks.Where(task => _handed.TryAdd(task.Id)))
         {
             _recent.Add(new InstanceRef(user.Tenant, task.InstanceId));
-            _assigned.Writer.TryWrite(new FeedItem(user, task.Id, task.InstanceId, FeedKind.Assigned));
+            Hand(_assigned, new FeedItem(user, task.Id, task.InstanceId, FeedKind.Assigned));
         }
 
         return outcome;
@@ -135,7 +136,7 @@ internal sealed class TaskFeed
         {
             var member = members[(int)(Interlocked.Increment(ref _memberTurn) % members.Count)];
             _recent.Add(new InstanceRef(tenant, task.InstanceId));
-            _group.Writer.TryWrite(new FeedItem(member, task.Id, task.InstanceId, FeedKind.Group));
+            Hand(_group, new FeedItem(member, task.Id, task.InstanceId, FeedKind.Group));
         }
 
         return outcome;
@@ -153,7 +154,16 @@ internal sealed class TaskFeed
     {
         ArgumentNullException.ThrowIfNull(item);
 
-        (item.Source == FeedKind.Assigned ? _assigned : _group).Writer.TryWrite(item);
+        Hand(item.Source == FeedKind.Assigned ? _assigned : _group, item);
+    }
+
+    // A task the queue has no room for is not handed out: it is forgotten, so that a later visit offers it again.
+    private void Hand(Channel<FeedItem> queue, FeedItem item)
+    {
+        if (!queue.Writer.TryWrite(item))
+        {
+            _handed.Forget(item.TaskId);
+        }
     }
 
     /// <summary>Notes an instance this run ended (an approval, a cancellation), for the reads of ended instances.</summary>
@@ -166,7 +176,7 @@ internal sealed class TaskFeed
     public FeedCounters Counters => new(Interlocked.Read(ref _endedReadsAsked), Interlocked.Read(ref _endedReadsFallback));
 
     /// <summary>An instance to read: an ended one when asked and there is one, otherwise a recent one (counted, so that a report can say how many reads were of ended instances).</summary>
-    public bool TryPickInstance(bool ended, long counter, out InstanceRef instance)
+    public bool TryPickInstance(bool ended, long counter, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out InstanceRef? instance)
     {
         if (ended)
         {
@@ -188,19 +198,13 @@ internal sealed class TaskFeed
         private readonly InstanceRef?[] _slots = new InstanceRef?[size];
         private long _written = -1;
 
-        public void Add(InstanceRef item) => _slots[(int)(Interlocked.Increment(ref _written) % size)] = item;
+        public void Add(InstanceRef item) => Volatile.Write(ref _slots[(int)(Interlocked.Increment(ref _written) % size)], item);
 
-        public bool TryPick(long counter, out InstanceRef item)
+        public bool TryPick(long counter, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out InstanceRef? item)
         {
             var filled = (int)Math.Min(Interlocked.Read(ref _written) + 1, size);
-            if (filled > 0 && _slots[(int)(counter % filled)] is { } found)
-            {
-                item = found;
-                return true;
-            }
-
-            item = default;
-            return false;
+            item = filled > 0 ? Volatile.Read(ref _slots[(int)(counter % filled)]) : null;
+            return item is not null;
         }
     }
 }

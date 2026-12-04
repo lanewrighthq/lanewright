@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using Engine.Api.Auth;
 using Engine.LoadTests.Populations;
+using Engine.LoadTests.Profiles;
 using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
@@ -14,7 +15,7 @@ namespace Engine.LoadTests.Hosting;
 internal sealed class LoadTokens
 {
     /// <summary>Where the base64 key is read from; <c>load.ps1</c> sets it through the environment variable <c>Load__SigningKey</c>.</summary>
-    public const string KeyConfigurationKey = "Load:SigningKey";
+    public const string KeyConfigurationKey = $"{LoadProfile.Section}:SigningKey";
 
     public const string Issuer = "https://load.test";
     public const string Audience = "engine-load";
@@ -99,5 +100,5 @@ internal sealed class LoadTokens
     }
 
     private static InvalidOperationException Unusable() =>
-        new($"{KeyConfigurationKey} must be set to a base64 key of at least {KeyBytes} bytes (load.ps1 up makes one).");
+        new($"{KeyConfigurationKey} must be set to a base64 key of at least {KeyBytes} bytes (load.ps1 makes one into artifacts/load/.env the first time a verb needs it).");
 }

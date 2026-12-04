@@ -40,3 +40,9 @@ Date: 2026-12-02. Series: T (Plan 1 R, Plan 2 P, Plan 3 Q, Plan 4 S).
 | 3 Baseline measurement and report | J4, J5, J6, J8, J10, J22 |
 | 4 Tuning rounds | J5, J10, J22 (each round owner-approved) |
 | 5 Short load test and gate | J12, J14, J21 |
+
+- **T8** (G2) The owner approved the full 2M seed on 2026-12-02 with the budget at **80 GB** and **one run database at a time** (template + one run database ≈ 58 GiB). Before/after comparisons run one after the other, not side by side. The seed starts after Task 2 commits, so it does not skew Task 2's run-growth measurement. If Task 2's measured growth changes RunGrowthGb, the owner is told before Task 3.
+
+- **T9** (owner, 2026-12-03) The repo test suites (Core, Integration) run on the local PostgreSQL on 5432, as in Plans 3 and 4 (G8/Q5: ENGINE_TEST_POSTGRES with pgpass, -maxThreads 3, drop only your own engine_test_<run id>_* databases, never kill a run). This overrides T6's 5432 ban for the repo suites; nothing else on that server is touched. Docker is not a precondition for a test run or a commit.
+
+- **T10** (owner, 2026-12-03) No more Docker: everything in Plan 5, the load runs included, works on the local PostgreSQL (18.3 on Windows, 127.0.0.1:5432, data on C:). This replaces D2 and T6's container rules. Only engine_load_* and engine_test_<run id>_* databases are created and dropped there; nothing else on that server is touched. The local server runs defaults (shared_buffers 128MB, max_wal_size 1GB, no shared_preload_libraries): pg_stat_statements (D3) and any server setting need a postgresql.conf change and a service restart, which waits for the owner's explicit OK. load.ps1 and DatabaseGuard are retargeted to the local server (no docker verbs) before Task 3; the 2M dataset is seeded again there. The bpmn-load-pg container and the bpmn-load-pgdata volume (~30 GB inside docker_data.vhdx) stay as they are until the owner decides.

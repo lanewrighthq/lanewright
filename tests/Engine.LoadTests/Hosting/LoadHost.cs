@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using OpenTelemetry.Trace;
 
@@ -78,7 +79,8 @@ internal static class LoadHost
     private static void MapMetrics(WebApplication app)
     {
         var metrics = app.Services.GetRequiredService<HostMetrics>();
-        app.MapGet(MetricsPath, () => TypedResults.Ok(metrics.Snapshot())).AllowAnonymous();
+        var node = NodeInfo.From(app.Configuration, app.Services.GetRequiredService<IOptions<LoadHandlerOptions>>().Value);
+        app.MapGet(MetricsPath, () => TypedResults.Ok(metrics.Snapshot() with { Node = node })).AllowAnonymous();
         app.MapPost(MetricsResetPath, () =>
         {
             metrics.Reset();
@@ -89,7 +91,7 @@ internal static class LoadHost
     // The telemetry scenario: a parent-based ratio sampler replaces the host's default (all traces); no setting leaves the host as it is.
     private static void ConfigureTraceSampling(WebApplicationBuilder builder)
     {
-        if (!double.TryParse(builder.Configuration[SettingKeys.TraceSampleRatio], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var ratio))
+        if (NodeInfo.TraceSampleRatioOf(builder.Configuration) is not { } ratio)
         {
             return;
         }

@@ -1,5 +1,6 @@
 using Engine.LoadTests.Hosting;
 using Engine.LoadTests.Profiles;
+using Engine.LoadTests.Results;
 using Engine.LoadTests.Running;
 
 namespace Engine.LoadTests.Commands;
@@ -10,11 +11,11 @@ namespace Engine.LoadTests.Commands;
 /// </summary>
 internal static class RunCommand
 {
-    public const string ApiUrls = "Load:ApiUrls";
-    public const string HostUrls = "Load:HostUrls";
-    public const string Server = "Load:Server";
-    public const string Topology = "Load:Topology";
-    public const string RunId = "Load:RunId";
+    public const string ApiUrls = $"{LoadProfile.Section}:ApiUrls";
+    public const string HostUrls = $"{LoadProfile.Section}:HostUrls";
+    public const string Server = $"{LoadProfile.Section}:Server";
+    public const string Topology = $"{LoadProfile.Section}:Topology";
+    public const string RunId = $"{LoadProfile.Section}:RunId";
 
     private const string DefaultServer = "native";
     private const string DefaultTopology = "not stated";
@@ -30,6 +31,12 @@ internal static class RunCommand
         var rest = args[1..];
         var settings = ToolSettings.From(rest);
         var apiNodes = Urls(settings.Required(ApiUrls));
+        var server = settings.Optional(Server) ?? DefaultServer;
+        if (server == Validity.ThrowAwayServer)
+        {
+            throw new ArgumentException($"{Server}={Validity.ThrowAwayServer} is for the tests that run the tool in their own process: a run from the command line is checked for durability (K108).");
+        }
+
         var inputs = new RunInputs(
             settings.Required(ToolSettings.ConnectionString),
             settings.Required(ToolSettings.ArtifactsDirectory),
@@ -40,14 +47,14 @@ internal static class RunCommand
             apiNodes,
             settings.Optional(HostUrls) is { Length: > 0 } hosts ? Urls(hosts) : apiNodes,
             LoadTokens.FromConfiguration(settings.Configuration),
-            settings.Optional(Server) ?? DefaultServer,
+            server,
             settings.Optional(Topology) ?? DefaultTopology,
             settings.Optional(RunId));
         return (await RunOrchestrator.RunAsync(inputs, Console.Out, ct)).ExitCode;
     }
 
     /// <exception cref="ArgumentException">A part is not an absolute http address, or not a loopback one: the tokens of a run go there.</exception>
-    private static List<Uri> Urls(string text) => [.. Addresses.Split(text).Select(Parse)];
+    internal static List<Uri> Urls(string text) => [.. Addresses.Split(text).Select(Parse)];
 
     private static Uri Parse(string part)
     {
@@ -56,7 +63,8 @@ internal static class RunCommand
             throw new ArgumentException($"'{part}' is not an absolute http address.");
         }
 
-        return Addresses.IsLoopback(part)
+        // The host the request really goes to (Uri.Host), with no user info: "http://127.0.0.1:80@example.org" goes to example.org.
+        return uri.UserInfo.Length == 0 && Loopback.IsHost(uri.Host)
             ? uri
             : throw new ArgumentException($"'{part}' is not a loopback address: a run sends its tokens to loopback nodes only.");
     }

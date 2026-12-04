@@ -1,3 +1,4 @@
+using Engine.LoadTests.Profiles;
 using Engine.LoadTests.Seeding;
 
 namespace Engine.LoadTests.Commands;
@@ -5,8 +6,8 @@ namespace Engine.LoadTests.Commands;
 /// <summary><c>dataset clone</c>: gives a cloned database the dataset file of its template, unused (J19).</summary>
 internal static class DatasetCommand
 {
-    public const string TemplateKey = "Load:Template";
-    public const string CloneKey = "Load:Clone";
+    public const string TemplateKey = $"{LoadProfile.Section}:Template";
+    public const string CloneKey = $"{LoadProfile.Section}:Clone";
 
     private const string CloneVerb = "clone";
 

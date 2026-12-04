@@ -53,9 +53,12 @@ internal static class MarkdownReport
         Row(text, "generator self-check p99", $"{result.SelfCheckP99.TotalMilliseconds:N3} ms");
         Row(text, "generator send lag p99 (all calls)", $"{result.GeneratorSendLagP99.TotalMilliseconds:N3} ms (limit {result.SendLagLimit.TotalMilliseconds:N2} ms)");
         Row(text, "cpu", $"{environment.Cpu}, {environment.LogicalCores} logical cores");
-        Row(text, "memory", $"{environment.RamBytes / (1024.0 * 1024 * 1024):N1} GiB");
+        Row(text, "memory", $"{(double)environment.RamBytes / Disk.DiskBudget.BytesPerGb:N1} GiB");
         Row(text, "os", environment.Os);
-        Row(text, "server", $"PostgreSQL {environment.PostgresVersion} ({environment.Server})");
+        Row(
+            text,
+            "server",
+            $"PostgreSQL {environment.PostgresVersion} ({environment.Server}){(environment.Server == Validity.ThrowAwayServer ? "; durability (K108) not checked: a test server" : string.Empty)}");
         Row(text, "nodes", $"{environment.Nodes}: {environment.Topology}");
         Row(text, "build", environment.Build);
         text.AppendLine();
@@ -147,8 +150,8 @@ internal static class MarkdownReport
         text.AppendLine(CultureInfo.InvariantCulture, $"- applied commands: {database.Commands:N0}");
         text.AppendLine(CultureInfo.InvariantCulture, $"- rows written per command (mean, {string.Join(", ", StatSql.CommandTables)}): {Number(database.RowsWrittenPerCommand)}");
         text.AppendLine(CultureInfo.InvariantCulture, $"- engine statements per command: {Number(database.StatementsPerCommand)}; the driver's reset statements per command: {Number(database.ResetStatementsPerCommand)}");
-        text.AppendLine(CultureInfo.InvariantCulture, $"- WAL: {database.WalBytes / (1024.0 * 1024):N1} MiB, {Number(database.WalBytesPerCommand)} bytes per command, {database.WalFullPageImages:N0} full-page images, write {database.WalWriteMs:N0} ms, sync {database.WalSyncMs:N0} ms");
-        text.AppendLine(CultureInfo.InvariantCulture, $"- commits {database.Commits:N0}, rollbacks {database.Rollbacks:N0}, deadlocks {database.Deadlocks:N0}; checkpoints timed {database.CheckpointsTimed:N0}, requested {database.CheckpointsRequested:N0}");
+        text.AppendLine(CultureInfo.InvariantCulture, $"- WAL (server-wide: every database of the server writes into it): {Mib(database.WalBytes)} MiB, {Number(database.WalBytesPerCommand)} bytes per command, {database.WalFullPageImages:N0} full-page images, write {database.WalWriteMs:N0} ms, sync {database.WalSyncMs:N0} ms");
+        text.AppendLine(CultureInfo.InvariantCulture, $"- commits {database.Commits:N0}, rollbacks {database.Rollbacks:N0}, deadlocks {database.Deadlocks:N0}; checkpoints (server-wide) timed {database.CheckpointsTimed:N0}, requested {database.CheckpointsRequested:N0}");
         text.AppendLine().AppendLine("| table | inserts | updates | HOT % | deletes | live rows | dead rows | size before MiB | size after MiB | index after MiB |")
             .AppendLine("|---|---|---|---|---|---|---|---|---|---|");
         foreach (var table in database.Tables)
@@ -212,13 +215,13 @@ internal static class MarkdownReport
         }
 
         text.AppendLine("## Timeline of the window").AppendLine();
-        text.AppendLine("| at s | applied commands | conflicts | outbox backlog (statistics) | job delay p99 ms | WAL MiB | dead rows | sessions waiting |")
+        text.AppendLine("| at s | applied commands | conflicts | outbox backlog (statistics) | job delay p99 ms | WAL MiB (server-wide) | dead rows | sessions waiting |")
             .AppendLine("|---|---|---|---|---|---|---|---|");
         foreach (var point in result.Timeline)
         {
             text.AppendLine(
                 CultureInfo.InvariantCulture,
-                $"| {point.At.TotalSeconds:N0} | {point.AppliedCommands:N0} | {point.Conflicts:N0} | {point.OutboxBacklog:N0} | {point.JobDelayP99Seconds * 1000:N1} | {point.WalBytes / (1024.0 * 1024):N1} | {point.DeadRows:N0} | {point.SessionsWaiting} |");
+                $"| {point.At.TotalSeconds:N0} | {point.AppliedCommands:N0} | {point.Conflicts:N0} | {point.OutboxBacklog:N0} | {point.JobDelayP99Seconds * 1000:N1} | {Mib(point.WalBytes)} | {point.DeadRows:N0} | {point.SessionsWaiting} |");
         }
 
         text.AppendLine();
@@ -229,7 +232,9 @@ internal static class MarkdownReport
 
     private static string Ms(TimeSpan value) => value.TotalMilliseconds.ToString("N2", CultureInfo.InvariantCulture);
 
-    private static string Mib(long bytes) => (bytes / (1024.0 * 1024)).ToString("N1", CultureInfo.InvariantCulture);
+    private const double BytesPerMib = 1 << 20;
+
+    private static string Mib(double bytes) => (bytes / BytesPerMib).ToString("N1", CultureInfo.InvariantCulture);
 
     private static string Number(double? value) => value is { } number ? number.ToString("N2", CultureInfo.InvariantCulture) : "n/a";
 

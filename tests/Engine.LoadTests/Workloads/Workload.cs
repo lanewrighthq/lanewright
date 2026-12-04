@@ -72,7 +72,7 @@ internal static class Workload
     }
 
     /// <summary>The route of the <paramref name="startIndex"/>-th instance this run starts: the function the seeder uses (J2).</summary>
-    public static string RouteFor(long startIndex, LoadProfile profile) => RouteSequence.For(startIndex, profile);
+    public static string RouteFor(long startIndex, LoadProfile profile) => RouteSequence.ForInstance(startIndex, profile);
 
     /// <summary>The plans of the workload at the profile's rate, scaled by <paramref name="factor"/> (a step of a ramp).</summary>
     public static IReadOnlyList<ActionPlan> PlansFor(LoadProfile profile, EngineClient client, TaskFeed feed, Population population, double factor = 1)

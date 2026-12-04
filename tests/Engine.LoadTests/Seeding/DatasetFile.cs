@@ -9,7 +9,7 @@ internal static class DatasetFile
     private const string Folder = "datasets";
     private const string Extension = ".json";
 
-    private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web) { WriteIndented = true };
+    private static readonly JsonSerializerOptions Options = ToolJson.Files;
 
     /// <exception cref="InvalidOperationException">The database name is not a load database name.</exception>
     public static string PathOf(string artifactsDirectory, string database)

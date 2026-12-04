@@ -51,7 +51,22 @@ public sealed class WorkloadTests
         Assert.Equal(400, routes[LoadProcesses.Routes.Timer]);
         Assert.Equal(200, routes[LoadProcesses.Routes.Direct]);
         // The seeder and the new starts use one function (J2).
-        Assert.All(Enumerable.Range(0, 50), index => Assert.Equal(RouteSequence.For(index, Ci), Workload.RouteFor(index, Ci)));
+        Assert.All(Enumerable.Range(0, 50), index => Assert.Equal(RouteSequence.ForInstance(index, Ci), Workload.RouteFor(index, Ci)));
+    }
+
+    [Fact]
+    public void Every_tenant_and_every_short_stretch_of_starts_take_every_route()
+    {
+        // The feed works through the users tenant by tenant: a route that follows the tenant would give a run minutes of one route.
+        var population = new Population(Ci);
+        var seededReview = Enumerable.Range(0, Ci.ActiveInstances).Select(index => population.PlanFor(index)).Where(plan => !plan.AtApprove).ToList();
+        Assert.Equal(Ci.Tenants, seededReview.Select(plan => plan.Owner.Tenant).Distinct().Count());
+        Assert.All(
+            seededReview.GroupBy(plan => plan.Owner.Tenant),
+            tenant => Assert.Equal(3, tenant.Select(plan => plan.Route).Distinct().Count()));
+        Assert.All(
+            Enumerable.Range(0, 1000).GroupBy(index => population.PlanFor(index).Owner.Tenant),
+            tenant => Assert.Equal(3, tenant.Select(index => Workload.RouteFor(index, Ci)).Distinct().Count()));
     }
 
     [Fact]
@@ -104,7 +119,35 @@ public sealed class WorkloadTests
         Assert.Contains(
             ScenarioCatalog.Get(ScenarioCatalog.SlowHandler).HostArguments,
             argument => argument.Contains(nameof(LoadHandlerMode.Ignore), StringComparison.Ordinal));
+
+        // Nothing else: every other member of the profile is the profile's own.
+        var changes = new Dictionary<string, string[]>
+        {
+            [ScenarioCatalog.Ramp] = [nameof(LoadProfile.RateSteps)],
+            [ScenarioCatalog.Keyed] = [nameof(LoadProfile.IdempotencyKeys)],
+            [ScenarioCatalog.Contention] = [nameof(LoadProfile.ParallelStartsOnly)],
+            [ScenarioCatalog.Reads] =
+            [
+                nameof(LoadProfile.AssigneeListsPerSecond), nameof(LoadProfile.GroupListsPerSecond), nameof(LoadProfile.InstanceReadsPerSecond),
+                nameof(LoadProfile.EndedInstanceReadShare),
+            ],
+            [ScenarioCatalog.LargeState] = [nameof(LoadProfile.LargeShare)],
+            [ScenarioCatalog.Fairness] = [nameof(LoadProfile.HotTenant), nameof(LoadProfile.HotTenantShare)],
+        };
+        foreach (var name in ScenarioCatalog.Names)
+        {
+            var changed = ScenarioCatalog.Apply(name, Ci);
+            var differing = typeof(LoadProfile).GetProperties()
+                .Where(property => !Equivalent(property.GetValue(Ci), property.GetValue(changed)))
+                .Select(property => property.Name);
+            Assert.Equal(changes.GetValueOrDefault(name, []).Order(), differing.Order());
+        }
     }
+
+    private static bool Equivalent(object? a, object? b) =>
+        a is System.Collections.IEnumerable first && b is System.Collections.IEnumerable second && a is not string
+            ? first.Cast<object>().SequenceEqual(second.Cast<object>())
+            : Equals(a, b);
 
     [Fact]
     public void Plans_have_the_rates_of_the_mix_and_one_name_each()

@@ -1,0 +1,8 @@
+effective_cache_size=5242888kB (source default)
+max_connections=100 (source configuration file)
+max_wal_size=1024MB (source configuration file)
+min_wal_size=80MB (source configuration file)
+shared_buffers=163848kB (source configuration file)
+shared_preload_libraries= (source default)
+track_io_timing=off (source default)
+track_wal_io_timing=off (source default)

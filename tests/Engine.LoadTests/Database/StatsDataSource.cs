@@ -11,6 +11,13 @@ internal static class StatsDataSource
     // The tool reads a few counts at a time.
     private const int MaxPoolSize = 4;
 
+    // The statistics views of a busy 2 M database answer slowly at the end of a long run; Npgsql's 30 s default cost two
+    // 30-minute runs their results.
+    private const int CommandTimeoutSeconds = 300;
+
+    /// <summary>How long one statement of the tool may take.</summary>
+    public static readonly TimeSpan CommandTimeout = TimeSpan.FromSeconds(CommandTimeoutSeconds);
+
     /// <param name="requireLoadDatabase">False only in tests, whose databases have the names of the test fixture.</param>
     /// <exception cref="InvalidOperationException">The database is not a load database; nothing was opened.</exception>
     public static NpgsqlDataSource Create(string connectionString, bool requireLoadDatabase = true)
@@ -20,7 +27,7 @@ internal static class StatsDataSource
             DatabaseGuard.Require(connectionString);
         }
 
-        var settings = new NpgsqlConnectionStringBuilder(connectionString) { ApplicationName = Name, MaxPoolSize = MaxPoolSize };
+        var settings = new NpgsqlConnectionStringBuilder(connectionString) { ApplicationName = Name, MaxPoolSize = MaxPoolSize, CommandTimeout = CommandTimeoutSeconds };
         return new NpgsqlDataSourceBuilder(settings.ConnectionString) { Name = Name }.Build();
     }
 }

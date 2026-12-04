@@ -382,6 +382,7 @@ internal sealed class JobExecutor
             else
             {
                 Log.JobHandlerAbandoned(_logger, job.TenantId, job.Id);
+                _metrics.HandlerAbandoned();
                 _ = running.ContinueWith(
                         ended => EndAbandonedAsync(ended, job, scope, linked, timeout),
                         CancellationToken.None,
@@ -396,6 +397,8 @@ internal sealed class JobExecutor
     private async Task EndAbandonedAsync(
         Task<JsonObject?> ended, AcquiredJob job, AsyncServiceScope scope, CancellationTokenSource linked, CancellationTokenSource timeout)
     {
+        // Taken back first: whatever happens below, the handler no longer runs.
+        _metrics.AbandonedHandlerEnded();
         try
         {
             // Read whatever the log level is: it also marks the task's exception as observed.

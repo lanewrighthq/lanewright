@@ -11,7 +11,9 @@ internal sealed record HistogramValue(string Instrument, IReadOnlyDictionary<str
 
 /// <param name="Counters">Counters and cumulative observable counters, since the last reset.</param>
 /// <param name="Gauges">The last value of every observable gauge and up-down counter.</param>
-internal sealed record MetricsSnapshot(IReadOnlyList<CounterValue> Counters, IReadOnlyList<HistogramValue> Histograms, IReadOnlyList<CounterValue> Gauges);
+/// <param name="Node">What the node runs with; <c>null</c> in a result of a node that did not say.</param>
+internal sealed record MetricsSnapshot(
+    IReadOnlyList<CounterValue> Counters, IReadOnlyList<HistogramValue> Histograms, IReadOnlyList<CounterValue> Gauges, NodeInfo? Node = null);
 
 /// <summary>
 /// A <see cref="MeterListener"/> on the meters the node exports (<c>EngineHostBuilder.Meters</c>) and the load handler's: the

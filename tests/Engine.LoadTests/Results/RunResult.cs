@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using Engine.LoadTests.Database;
 using Engine.LoadTests.Driving;
 using Engine.LoadTests.Hosting;
@@ -12,7 +11,7 @@ namespace Engine.LoadTests.Results;
 /// Where a result was made. It holds no host name, user name, address or connection string; the PostgreSQL settings are the ones
 /// the tool asks for by name, as the server reports them.
 /// </summary>
-/// <param name="Server">Where the server runs, as the operator told the tool: <c>docker</c> or <c>native</c>.</param>
+/// <param name="Server">Where the server runs, as the operator told the tool: <see cref="Validity.PreparedServer"/> from <c>load.ps1</c>, or <c>native</c>.</param>
 /// <param name="Topology">What the operator said the nodes are (for example "1 api, 1 worker"), free text.</param>
 /// <param name="Build">The build configuration of the tool.</param>
 internal sealed record EnvironmentInfo(
@@ -106,7 +105,7 @@ internal sealed record RunResult(
     public bool IsValid => Problems.Count == 0;
 }
 
-/// <summary>The file form of a result: the one JSON setting of the tool.</summary>
+/// <summary>The file form of a result, in the JSON setting of the tool's files (<see cref="ToolJson.Files"/>).</summary>
 internal static class ResultFile
 {
     public const string ResultName = "result";
@@ -115,11 +114,7 @@ internal static class ResultFile
     private const string ResultExtension = ".json";
     private const string ReportExtension = ".md";
 
-    private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
-    {
-        WriteIndented = true,
-        Converters = { new JsonStringEnumConverter() },
-    };
+    private static readonly JsonSerializerOptions Options = ToolJson.Files;
 
     public static string Serialize(RunResult result) => JsonSerializer.Serialize(result, Options);
 
